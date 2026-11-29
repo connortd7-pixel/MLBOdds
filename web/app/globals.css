@@ -389,13 +389,20 @@ button { font: inherit; color: inherit; }
   color: var(--ink);
 }
 
-.odds-table .book { font-weight: 600; color: var(--ink-2); }
+.odds-table tbody th.book {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-transform: none;
+  letter-spacing: 0;
+  border-top: 1px solid var(--grid);
+}
 .juice { color: var(--ink-3); margin-left: 4px; }
 
 .best {
   display: inline-block;
-  padding: 1px 6px;
-  margin: -1px -6px;
+  padding: 1px 5px;
+  margin: -1px -5px -1px 0;
   border-radius: 5px;
   background: var(--accent-wash);
   color: var(--accent-ink);
