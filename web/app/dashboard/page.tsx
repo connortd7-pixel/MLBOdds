@@ -19,6 +19,29 @@ type OddsRow = {
   total_under_price: number | null;
 };
 
+type ResultRow = {
+  game_id: string;
+  home_score: number;
+  away_score: number;
+  status: string | null;
+};
+
+// Supabase's API returns at most 1000 rows per request no matter what .limit() asks for,
+// so read in pages until a short page comes back. Queries must have a stable .order().
+const PAGE_SIZE = 1000;
+
+async function fetchAllPages<T>(
+  query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await query(from, from + PAGE_SIZE - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
+}
+
 type BetStats = {
   wins: number;
   losses: number;
@@ -148,10 +171,13 @@ export default function Dashboard() {
   useEffect(() => {
     async function load() {
       // Fetch all final game results
-      const { data: resultsData, error: resultsErr } = await supabase
-        .from("results")
-        .select("game_id, home_score, away_score, status")
-        .limit(10000);
+      const { data: resultsData, error: resultsErr } = await fetchAllPages<ResultRow>((from, to) =>
+        supabase
+          .from("results")
+          .select("game_id, home_score, away_score, status")
+          .order("id")
+          .range(from, to)
+      );
 
       if (resultsErr) {
         setError("Failed to load results.");
@@ -181,13 +207,16 @@ export default function Dashboard() {
       const oddsRows: OddsRow[] = [];
       for (let i = 0; i < gameIds.length; i += CHUNK) {
         const chunk = gameIds.slice(i, i + CHUNK);
-        const { data: chunkData, error: chunkErr } = await supabase
-          .from("odds")
-          .select(
-            "game_id, bookmaker, ml_home, ml_away, spread_home, spread_home_price, spread_away, spread_away_price, total_over, total_over_price, total_under, total_under_price"
-          )
-          .in("game_id", chunk)
-          .limit(50000);
+        const { data: chunkData, error: chunkErr } = await fetchAllPages<OddsRow>((from, to) =>
+          supabase
+            .from("odds")
+            .select(
+              "game_id, bookmaker, ml_home, ml_away, spread_home, spread_home_price, spread_away, spread_away_price, total_over, total_over_price, total_under, total_under_price"
+            )
+            .in("game_id", chunk)
+            .order("id")
+            .range(from, to)
+        );
 
         if (chunkErr) {
           setError("Failed to load odds.");
