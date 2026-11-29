@@ -2,7 +2,21 @@
 name: Fetch Daily Odds
 
 on:
-  workflow_dispatch:  # triggered externally via cron-job.org at 10 AM ET
+  workflow_dispatch:  # triggered externally via cron-job.org at 10 AM ET (no inputs = normal daily run)
+    inputs:
+      start:
+        description: "Backfill results from this ET date (YYYY-MM-DD). Leave blank for the normal daily run."
+        required: false
+        default: ""
+      end:
+        description: "Last ET date to backfill (YYYY-MM-DD). Defaults to yesterday."
+        required: false
+        default: ""
+      dry_run:
+        description: "Match games but don't write anything"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   fetch:
@@ -26,4 +40,12 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-        run: python main.py
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          [ -n "$START" ] && args+=(--start "$START")
+          [ -n "$END" ] && args+=(--end "$END")
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          python main.py "${args[@]}"
