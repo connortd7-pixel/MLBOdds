@@ -1,6 +1,4 @@
-# Environment variables - NEVER commit this
-.env
-
+# Python-specific ignores (root .gitignore covers .env, editors, OS files)
 # Python
 __pycache__/
 *.py[cod]
@@ -27,17 +25,7 @@ venv/
 ENV/
 env/
 
-# IDE / Editor files
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-Thumbs.db
-
 # Logs
-*.log
 logs/
 
 # Test / coverage

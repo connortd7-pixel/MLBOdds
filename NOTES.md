@@ -2,10 +2,18 @@
 
 Important context for working on this project — covers hard-won lessons, pipeline logic, and future plans.
 
-## Two Repositories
+## Repository Layout
 
-| Repo | Purpose |
-|------|---------|
+This was originally two repos (`MLBOdds` and `mlb-odds-frontend`), now combined:
+
+| Folder | Purpose |
+|--------|---------|
+| `pipeline/` | Python data pipeline — fetches odds and results, stores in Supabase |
+| `web/` | Next.js frontend — displays today's odds and yesterday's results |
+
+Both share the same Supabase database.
+
+------|---------|
 | `MLBOdds` | Python data pipeline — fetches odds and results, stores in Supabase |
 | `mlb-odds-frontend` | Next.js frontend — displays today's odds and yesterday's results |
 
