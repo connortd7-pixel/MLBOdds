@@ -1,5 +1,3 @@
-
-
 # .github/workflows/fetch_odds.yml
 name: Fetch Daily Odds
 
@@ -9,17 +7,20 @@ on:
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
     steps:
       - uses: actions/checkout@v3
-      
+
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
           python-version: '3.13'
-      
+
       - name: Install dependencies
-        run: pip install requests supabase pytz
-      
+        run: pip install -r requirements.txt
+
       - name: Run scraper
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}

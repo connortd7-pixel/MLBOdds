@@ -1,6 +1,15 @@
 # MLB Odds Tracker
 
-A Python script that fetches daily MLB betting odds from [The Odds API](https://the-odds-api.com/) and stores them in a [Supabase](https://supabase.com/) database for analysis and comparison across bookmakers.
+A Python script that fetches daily MLB betting odds from [The Odds API](https://the-odds-api.com/) and stores them in a [Supabase](https://supabase.com/) database for analysis and comparison across bookmakers, plus a Next.js frontend (Linewatch) that displays them.
+
+## Repository Layout
+
+| Folder | Contents | Runs on |
+|--------|----------|---------|
+| `pipeline/` | Python script that fetches odds and results into Supabase | GitHub Actions (`.github/workflows/fetch_odds.yml`) |
+| `web/` | Next.js frontend — today's odds, yesterday's results, dashboard | Vercel (Root Directory = `web`) |
+
+See `web/` for frontend setup (`cd web && npm install && npm run dev`). The rest of this README covers the pipeline.
 
 ## Features
 
@@ -26,14 +35,14 @@ cd mlb-odds-tracker
 
 2. Install dependencies:
 ```bash
-pip install requests supabase pytz
+pip install -r pipeline/requirements.txt
 ```
 
 3. Set up your environment variables (see Configuration below).
 
 ## Configuration
 
-Create a `.env` file in the root of the project (this file is excluded from Git):
+Create a `.env` file in the root of the repo or in `pipeline/` (this file is excluded from Git):
 
 ```
 ODDS_API_KEY=your_odds_api_key_here
@@ -78,7 +87,7 @@ create table odds (
 
 Run the script manually:
 ```bash
-python main.py
+python pipeline/main.py
 ```
 
 Or let GitHub Actions run it automatically at 10 AM ET every day (see `.github/workflows/fetch_odds.yml`).
@@ -107,7 +116,7 @@ The workflow also supports manual triggers from the **Actions** tab in GitHub.
 | `pointsbet` | PointsBet |
 | `betonlineag` | BetOnline |
 
-Edit the `bookmakers` parameter in `main.py` to add or remove books.
+Edit the `bookmakers` parameter in `pipeline/main.py` to add or remove books.
 
 ## API Quota
 
