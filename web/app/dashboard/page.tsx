@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import supabase from "../supabase";
 
 type OddsRow = {
@@ -92,15 +91,32 @@ function roi(stats: BetStats): number {
   return (stats.pnl / (totalBets * 100)) * 100;
 }
 
+
+const fmtInt = new Intl.NumberFormat("en-US");
+
 function formatPnL(pnl: number): string {
-  const abs = Math.abs(Math.round(pnl));
-  return pnl >= 0 ? `+$${abs}` : `-$${abs}`;
+  const abs = fmtInt.format(Math.abs(Math.round(pnl)));
+  return pnl >= 0 ? `+$${abs}` : `−$${abs}`;
 }
 
 function formatRoi(r: number): string {
   const abs = Math.abs(r).toFixed(1);
-  return r >= 0 ? `+${abs}%` : `-${abs}%`;
+  return r >= 0 ? `+${abs}%` : `−${abs}%`;
 }
+
+// Within ±0.5% ROI counts as break-even: too close to call at this sample size.
+const EVEN_BAND = 0.5;
+
+type Tone = "gain" | "loss" | "even";
+
+function toneOf(roiVal: number): Tone {
+  if (roiVal >= EVEN_BAND) return "gain";
+  if (roiVal <= -EVEN_BAND) return "loss";
+  return "even";
+}
+
+const TONE_ICON: Record<Tone, string> = { gain: "▲", loss: "▼", even: "●" };
+const TONE_TEXT: Record<Tone, string> = { gain: "profitable", loss: "losing", even: "about break-even" };
 
 type AllStats = {
   over: BetStats;
@@ -114,57 +130,114 @@ type AllStats = {
   awayPlusOneHalf: BetStats;
 };
 
+type MarketKey = keyof AllStats;
+
+const GROUPS: { title: string; meta: string; items: { key: MarketKey; label: string; note?: string }[] }[] = [
+  {
+    title: "Totals",
+    meta: "Every game is one over bet and one under bet",
+    items: [
+      { key: "over", label: "Over" },
+      { key: "under", label: "Under" },
+    ],
+  },
+  {
+    title: "Moneyline",
+    meta: "Straight-up winner",
+    items: [
+      { key: "homeML", label: "Home" },
+      { key: "awayML", label: "Away" },
+      { key: "favoriteML", label: "Favorite" },
+      { key: "underdogML", label: "Underdog" },
+    ],
+  },
+  {
+    title: "Run line",
+    meta: "Usually ±1.5 runs",
+    items: [
+      { key: "homeSpread", label: "Home spread" },
+      { key: "awaySpread", label: "Away spread" },
+      { key: "awayPlusOneHalf", label: "Away +1.5", note: "Only games where the away side was +1.5" },
+    ],
+  },
+];
+
+const MARKET_LABEL: Record<MarketKey, string> = {
+  over: "Over",
+  under: "Under",
+  homeML: "Home moneyline",
+  awayML: "Away moneyline",
+  favoriteML: "Favorite moneyline",
+  underdogML: "Underdog moneyline",
+  homeSpread: "Home run line",
+  awaySpread: "Away run line",
+  awayPlusOneHalf: "Away +1.5",
+};
+
 function StatCard({
   label,
   stats,
+  scale,
   note,
 }: {
   label: string;
   stats: BetStats;
+  scale: number;
   note?: string;
 }) {
-  const total = stats.wins + stats.losses;
-  const totalWithPushes = total + stats.pushes;
-  const rate = winRate(stats);
+  const decided = stats.wins + stats.losses;
+  const bets = decided + stats.pushes;
   const roiVal = roi(stats);
-  const pnl = stats.pnl;
-  const pnlPositive = pnl >= 0;
-  const roiPositive = roiVal >= 0;
-
-  // Color the win rate based on profitability threshold (~52.4% breaks even at -110)
-  const rateColor =
-    total === 0 ? "#2d4a64" : rate >= 54 ? "#34d399" : rate >= 48 ? "#8aa4bc" : "#f87171";
+  const tone = toneOf(roiVal);
+  const barWidth = Math.min(50, (Math.abs(roiVal) / scale) * 50);
 
   return (
-    <div className="stat-card">
-      <div className="card-top">
-        <span className="card-label">{label}</span>
-        <span className="card-count">{totalWithPushes} bets</span>
+    <article className="panel stat-card" aria-label={`${label}: ${formatRoi(roiVal)} ROI, ${TONE_TEXT[tone]}`}>
+      <div className="stat-top">
+        <span className="stat-label">{label}</span>
+        <span className="stat-count num">{fmtInt.format(bets)} bets</span>
       </div>
-      <div className="card-rate" style={{ color: rateColor }}>
-        {total === 0 ? "—" : `${rate.toFixed(1)}%`}
+
+      <div className={`stat-roi num tone-${tone}`}>
+        <span className="dir" aria-hidden="true">{TONE_ICON[tone]}</span>
+        {bets === 0 ? "—" : formatRoi(roiVal)}
+        <span className="stat-roi-label">ROI</span>
       </div>
-      <div className="card-rate-label">win rate</div>
-      {note && <div className="card-note">{note}</div>}
-      <div className="card-bottom">
-        <span className="card-record">
-          {stats.wins}–{stats.losses}{stats.pushes > 0 ? `–${stats.pushes}` : ""}
-        </span>
-        <div className="card-right">
-          <span className="card-pnl" style={{ color: pnlPositive ? "#34d399" : "#f87171" }}>
-            {total === 0 ? "—" : formatPnL(pnl)}
-          </span>
-          <span className="card-roi" style={{ color: roiPositive ? "#34d399" : "#f87171" }}>
-            {totalWithPushes === 0 ? "" : formatRoi(roiVal)}
-          </span>
+      {note && <div className="stat-note">{note}</div>}
+
+      <div className="roi-bar" aria-hidden="true">
+        {bets > 0 && (
+          <span
+            className={`roi-fill ${tone}`}
+            style={tone === "even" ? undefined : { width: `${barWidth}%` }}
+          />
+        )}
+      </div>
+
+      <div className="stat-facts num">
+        <div>
+          <div className="fact-label">P&amp;L</div>
+          <div className="fact-value">{decided === 0 ? "—" : formatPnL(stats.pnl)}</div>
+        </div>
+        <div>
+          <div className="fact-label">Win rate</div>
+          <div className="fact-value">{decided === 0 ? "—" : `${winRate(stats).toFixed(1)}%`}</div>
+        </div>
+        <div>
+          <div className="fact-label">Record</div>
+          <div className="fact-value">
+            {fmtInt.format(stats.wins)}–{fmtInt.format(stats.losses)}
+            {stats.pushes > 0 ? `–${fmtInt.format(stats.pushes)}` : ""}
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
 export default function Dashboard() {
   const [stats, setStats] = useState<AllStats | null>(null);
+  const [gamesGraded, setGamesGraded] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -245,9 +318,11 @@ export default function Dashboard() {
       const awaySpread = initStats();
       const awayPlusOneHalf = initStats();
 
+      let graded = 0;
       for (const result of finalResults) {
         const rows: OddsRow[] = oddsMap[result.game_id];
         if (!rows || rows.length === 0) continue;
+        graded++;
 
         const { home_score, away_score } = result;
         const totalRuns = home_score + away_score;
@@ -324,6 +399,7 @@ export default function Dashboard() {
         }
       }
 
+      setGamesGraded(graded);
       setStats({ over, under, homeML, awayML, favoriteML, underdogML, homeSpread, awaySpread, awayPlusOneHalf });
       setLoading(false);
     }
@@ -331,256 +407,100 @@ export default function Dashboard() {
     load();
   }, []);
 
+
+  // Shared scale for every ROI bar so cards compare honestly; at least ±5%.
+  const scale = stats
+    ? Math.max(5, Math.ceil(Math.max(...Object.values(stats).map((s) => Math.abs(roi(s))))))
+    : 5;
+
+  const ranked = stats
+    ? (Object.keys(stats) as MarketKey[])
+        .filter((k) => stats[k].wins + stats[k].losses > 0)
+        .sort((a, b) => roi(stats[b]) - roi(stats[a]))
+    : [];
+  const bestKey = ranked[0];
+  const worstKey = ranked[ranked.length - 1];
+
   return (
-    <main className="app">
-      <header className="header">
-        <div className="header-inner">
-          <div className="logo">
-            <Link href="/" className="nav-link">← Today</Link>
-            <span className="divider">|</span>
-            <span className="logo-icon">⚾</span>
-            <span className="logo-text">LINEWATCH</span>
-            <span className="divider">|</span>
-            <Link href="/results" className="nav-link">Yesterday →</Link>
-          </div>
+    <main className="page">
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Season performance</div>
+          <h1 className="page-title">What if you bet every game?</h1>
+          <p className="page-sub">
+            A flat $100 on each side of every graded game, always at the best price across BetMGM, DraftKings,
+            and FanDuel.
+          </p>
         </div>
-      </header>
-
-      <div className="content">
-        <div className="section-header">
-          <h2 className="section-title">Bet Performance</h2>
-          <span className="section-sub">flat $100 / best available line</span>
+        <div className="legend" aria-label="Legend">
+          <span><span className="swatch" style={{ background: "var(--gain-bar)" }} />▲ Profitable</span>
+          <span><span className="swatch" style={{ background: "var(--loss-bar)" }} />▼ Losing</span>
+          <span><span className="swatch" style={{ background: "var(--ink-3)" }} />● Within ±{EVEN_BAND}%</span>
         </div>
-
-        {loading ? (
-          <div className="loading">
-            <div className="spinner" />
-            <span>Crunching numbers...</span>
-          </div>
-        ) : error ? (
-          <div className="empty">{error}</div>
-        ) : !stats ? (
-          <div className="empty">No historical data found.</div>
-        ) : (
-          <div className="cards-grid">
-            <StatCard label="OVER" stats={stats.over} />
-            <StatCard label="UNDER" stats={stats.under} />
-            <StatCard label="HOME ML" stats={stats.homeML} />
-            <StatCard label="AWAY ML" stats={stats.awayML} />
-            <StatCard label="FAVORITE ML" stats={stats.favoriteML} />
-            <StatCard label="UNDERDOG ML" stats={stats.underdogML} />
-            <StatCard label="HOME SPREAD" stats={stats.homeSpread} />
-            <StatCard label="AWAY SPREAD" stats={stats.awaySpread} />
-            <StatCard label="AWAY +1.5" stats={stats.awayPlusOneHalf} note="run line only" />
-          </div>
-        )}
       </div>
 
-      <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+      {loading ? (
+        <div aria-busy="true" aria-label="Loading performance">
+          <div className="skeleton" style={{ height: 112, marginBottom: 32 }} />
+          <div className="card-grid">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="skeleton" style={{ height: 190 }} />
+            ))}
+          </div>
+        </div>
+      ) : error ? (
+        <div className="panel state state-empty">
+          <strong>Couldn&apos;t load the dashboard</strong>
+          <span>{error}</span>
+        </div>
+      ) : !stats ? (
+        <div className="panel state state-empty">
+          <strong>No graded games yet</strong>
+          <span>Stats appear once games have both odds and final scores.</span>
+        </div>
+      ) : (
+        <>
+          <div className="panel summary">
+            <div className="summary-item">
+              <div className="summary-label">Games graded</div>
+              <div className="summary-value summary-hero num">{fmtInt.format(gamesGraded)}</div>
+              <div className="summary-detail">Final scores with posted odds</div>
+            </div>
+            {bestKey && (
+              <div className="summary-item">
+                <div className="summary-label">Best market</div>
+                <div className={`summary-value num tone-${toneOf(roi(stats[bestKey]))}`}>
+                  {TONE_ICON[toneOf(roi(stats[bestKey]))]} {formatRoi(roi(stats[bestKey]))}
+                </div>
+                <div className="summary-detail">{MARKET_LABEL[bestKey]}</div>
+              </div>
+            )}
+            {worstKey && (
+              <div className="summary-item">
+                <div className="summary-label">Worst market</div>
+                <div className={`summary-value num tone-${toneOf(roi(stats[worstKey]))}`}>
+                  {TONE_ICON[toneOf(roi(stats[worstKey]))]} {formatRoi(roi(stats[worstKey]))}
+                </div>
+                <div className="summary-detail">{MARKET_LABEL[worstKey]}</div>
+              </div>
+            )}
+          </div>
 
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-          background: #080c10;
-          color: #e2e8f0;
-          font-family: 'DM Mono', monospace;
-          min-height: 100vh;
-        }
-
-        .app {
-          max-width: 960px;
-          margin: 0 auto;
-          padding: 0 16px 60px;
-        }
-
-        .header {
-          border-bottom: 1px solid #1e2a38;
-          padding: 24px 0 20px;
-          margin-bottom: 32px;
-        }
-        .header-inner {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-        .logo {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-        .logo-icon { font-size: 22px; }
-        .logo-text {
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 28px;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          color: #f0f4f8;
-        }
-        .nav-link {
-          font-size: 12px;
-          color: #3a6080;
-          text-decoration: none;
-          letter-spacing: 0.04em;
-          transition: color 0.2s;
-        }
-        .nav-link:hover { color: #6aaad4; }
-        .divider { color: #1e2a38; font-size: 14px; }
-
-        .section-header {
-          display: flex;
-          align-items: baseline;
-          gap: 12px;
-          margin-bottom: 24px;
-        }
-        .section-title {
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 20px;
-          font-weight: 700;
-          letter-spacing: 0.06em;
-          color: #cbd5e1;
-          text-transform: uppercase;
-        }
-        .section-sub {
-          font-size: 11px;
-          color: #3a5068;
-          letter-spacing: 0.04em;
-        }
-
-        .cards-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
-        }
-
-        @media (max-width: 640px) {
-          .cards-grid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-        }
-
-        @media (max-width: 400px) {
-          .cards-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .stat-card {
-          background: #0d1520;
-          border: 1px solid #1a2535;
-          border-radius: 6px;
-          padding: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-          transition: border-color 0.2s;
-        }
-        .stat-card:hover { border-color: #2a3f58; }
-
-        .card-top {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          margin-bottom: 14px;
-        }
-
-        .card-label {
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 15px;
-          font-weight: 700;
-          letter-spacing: 0.1em;
-          color: #8aa4bc;
-          text-transform: uppercase;
-        }
-
-        .card-count {
-          font-size: 10px;
-          color: #2d4a64;
-          letter-spacing: 0.04em;
-        }
-
-        .card-rate {
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 48px;
-          font-weight: 800;
-          letter-spacing: -0.01em;
-          line-height: 1;
-        }
-
-        .card-rate-label {
-          font-size: 10px;
-          color: #2d4a64;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          margin-bottom: 4px;
-        }
-
-        .card-note {
-          font-size: 10px;
-          color: #2d4a64;
-          letter-spacing: 0.04em;
-          font-style: italic;
-          margin-bottom: 2px;
-        }
-
-        .card-bottom {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          margin-top: 12px;
-          padding-top: 12px;
-          border-top: 1px solid #111e2c;
-        }
-
-        .card-record {
-          font-size: 13px;
-          color: #4a6880;
-          letter-spacing: 0.02em;
-        }
-
-        .card-right {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 2px;
-        }
-
-        .card-pnl {
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 18px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-        }
-
-        .card-roi {
-          font-size: 10px;
-          letter-spacing: 0.04em;
-        }
-
-        .loading {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          color: #2d4a64;
-          font-size: 13px;
-          padding: 40px 0;
-        }
-        .spinner {
-          width: 16px;
-          height: 16px;
-          border: 2px solid #1a2c40;
-          border-top-color: #1e90ff;
-          border-radius: 50%;
-          animation: spin 0.8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        .empty {
-          color: #2d4a64;
-          font-size: 13px;
-          padding: 40px 0;
-        }
-      `}</style>
+          {GROUPS.map((group) => (
+            <section key={group.title} className="section">
+              <div className="section-head">
+                <h2 className="section-title">{group.title}</h2>
+                <span className="section-meta">{group.meta}</span>
+              </div>
+              <div className="card-grid">
+                {group.items.map((item) => (
+                  <StatCard key={item.key} label={item.label} stats={stats[item.key]} scale={scale} note={item.note} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
     </main>
   );
 }
