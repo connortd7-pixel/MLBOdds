@@ -107,6 +107,27 @@ Note: Frontend variables must be prefixed with `NEXT_PUBLIC_` to be accessible i
 
 ---
 
+## Installable App (PWA)
+
+The site is set up as a Progressive Web App, so it can be added to a home screen and opens in its own window.
+
+| Piece | File |
+|-------|------|
+| Icon design + every size | `web/scripts/generate-icons.mjs` (run `node scripts/generate-icons.mjs` from `web/` after changing the design) |
+| Tab icons | `web/app/icon.svg`, `web/app/favicon.ico` |
+| iPhone/iPad home screen | `web/app/apple-icon.png` (180 px, full-bleed; iOS rounds it) |
+| Manifest (name, colors, icons, shortcuts) | `web/app/manifest.ts` → served at `/manifest.webmanifest` |
+| Service worker | `web/public/sw.js`: only shows `/offline.html` when offline; never caches odds or API data. Bump `CACHE` when `offline.html` changes. |
+| Security headers | `web/next.config.ts` |
+
+**Making it a store app later:**
+- **Google Play:** package the site as a Trusted Web Activity, e.g. with PWABuilder (pwabuilder.com) or Bubblewrap. You'll also need to serve `/.well-known/assetlinks.json` with the app's signing-key fingerprint, which only exists once the Android package is created.
+- **Microsoft Store:** PWABuilder can package it directly.
+- **Apple App Store:** needs a native wrapper (e.g. Capacitor). Apple tends to reject apps that are only a website, so it would likely need some native features (e.g. push notifications) to pass review.
+- Real-money gambling apps need extra store approvals. Linewatch only shows odds and stats, but store listings should make that clear.
+
+---
+
 ## Future Plans
 
 ### Visualizations (once full season of data is available)
