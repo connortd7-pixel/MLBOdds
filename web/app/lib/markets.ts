@@ -55,3 +55,120 @@ export const TEAM_MARKETS: Record<string, MarketInfo> = {
   "Cincinnati Reds": { tier: "small", dmaRank: 37, market: "Cincinnati" },
   "Milwaukee Brewers": { tier: "small", dmaRank: 39, market: "Milwaukee" },
 };
+
+// ---------------------------------------------------------------------------------------------
+// 2026 average home attendance per game.
+// Source: ESPN, "MLB Attendance Report - 2026" https://www.espn.com/mlb/attendance/_/year/2026
+// Tier rule: equal thirds by average (top 10 = high, middle 10, bottom 10 = low). Unlike TV market
+// rank there's no conventional cutoff, so thirds is the neutral split. Attendance is capped by
+// ballpark size (e.g. the Athletics' temporary minor-league park), so it measures demand loosely.
+
+export const TEAM_ATTENDANCE_2026: Record<string, number> = {
+  "Los Angeles Dodgers": 49805,
+  "New York Yankees": 41736,
+  "San Diego Padres": 41321,
+  "Toronto Blue Jays": 41220,
+  "Philadelphia Phillies": 39883,
+  "Chicago Cubs": 36661,
+  "Seattle Mariners": 35558,
+  "San Francisco Giants": 35269,
+  "Boston Red Sox": 34905,
+  "Atlanta Braves": 34573,
+  "Milwaukee Brewers": 34431,
+  "New York Mets": 33901,
+  "Los Angeles Angels": 32492,
+  "Houston Astros": 30519,
+  "Texas Rangers": 29706,
+  "Detroit Tigers": 28677,
+  "Arizona Diamondbacks": 28254,
+  "Colorado Rockies": 27721,
+  "St. Louis Cardinals": 27579,
+  "Cleveland Guardians": 25017,
+  "Cincinnati Reds": 24588,
+  "Chicago White Sox": 24523,
+  "Baltimore Orioles": 22865,
+  "Washington Nationals": 22705,
+  "Minnesota Twins": 21486,
+  "Pittsburgh Pirates": 21064,
+  "Kansas City Royals": 18852,
+  "Tampa Bay Rays": 17468,
+  "Miami Marlins": 15074,
+  "Athletics": 9867,
+};
+
+/** Rank (1 = highest) of each team by a numeric metric. */
+function rankBy(values: Record<string, number>): Record<string, number> {
+  const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(ranked.map(([team], i) => [team, i + 1]));
+}
+
+const ATTENDANCE_RANK = rankBy(TEAM_ATTENDANCE_2026);
+
+function thirds(rank: number): MarketTier {
+  return rank <= 10 ? "large" : rank <= 20 ? "medium" : "small";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tier bases: what "large / medium / small" is measured by. Add payroll here once there's a source.
+
+export type TierBasis = "tv" | "attendance";
+
+export type TeamTier = {
+  tier: MarketTier;
+  /** Short value shown next to the badge, e.g. "#11" or "17.5K" */
+  detail: string;
+  /** Longer hover text */
+  title: string;
+  /** Sort key within the basis: lower = bigger */
+  order: number;
+};
+
+const fmtK = (n: number) => `${(n / 1000).toFixed(1)}K`;
+
+export const TIER_BASES: {
+  value: TierBasis;
+  label: string;
+  heading: string;
+  rules: Record<MarketTier, string>;
+  tierLabels: Record<MarketTier, string>;
+  summary: string;
+}[] = [
+  {
+    value: "tv",
+    label: "TV market",
+    heading: "By TV market",
+    rules: { large: "Top-10 TV market", medium: "TV market #11–20", small: "TV market #21+" },
+    tierLabels: { large: "Large", medium: "Medium", small: "Small" },
+    summary: "Nielsen TV market rank: top 10, 11–20, 21+",
+  },
+  {
+    value: "attendance",
+    label: "Attendance",
+    heading: "By attendance",
+    rules: { large: "Top 10 in avg attendance", medium: "Middle 10", small: "Bottom 10" },
+    tierLabels: { large: "High", medium: "Mid", small: "Low" },
+    summary: "2026 average home attendance, in thirds",
+  },
+];
+
+export function teamTier(basis: TierBasis, team: string): TeamTier | undefined {
+  if (basis === "tv") {
+    const m = TEAM_MARKETS[team];
+    if (!m) return undefined;
+    return {
+      tier: m.tier,
+      detail: m.dmaRank ? `#${m.dmaRank}` : "CAN",
+      title: m.market,
+      order: m.dmaRank ?? 0,
+    };
+  }
+  const avg = TEAM_ATTENDANCE_2026[team];
+  if (avg == null) return undefined;
+  const rank = ATTENDANCE_RANK[team];
+  return {
+    tier: thirds(rank),
+    detail: fmtK(avg),
+    title: `${avg.toLocaleString("en-US")} per game · #${rank} of 30`,
+    order: rank,
+  };
+}

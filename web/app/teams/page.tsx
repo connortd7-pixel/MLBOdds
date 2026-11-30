@@ -21,12 +21,16 @@ export default async function TeamsPage() {
             the under in every game they played. {fmtInt.format(gamesGraded)} graded games, postseason included.
           </p>
           <p className="page-sub">
-            Market size follows the{" "}
+            Tiers can be based on <strong>TV market</strong>, the{" "}
             <a href="https://www.sportsmediawatch.com/nba-market-size-nfl-mlb-nhl-nielsen-ratings/" target="_blank" rel="noopener noreferrer">
-              Nielsen TV market ranking
+              Nielsen ranking
             </a>{" "}
-            (2026–27): top 10 is large, 11–20 medium, 21+ small. Toronto isn&apos;t measured by Nielsen and counts as
-            large; the Athletics are ranked by their current Sacramento market.
+            (2026–27; top 10 large, 11–20 medium, 21+ small; Toronto counts as large, the Athletics use Sacramento), or{" "}
+            <strong>attendance</strong>,{" "}
+            <a href="https://www.espn.com/mlb/attendance/_/year/2026" target="_blank" rel="noopener noreferrer">
+              2026 average home attendance
+            </a>{" "}
+            split into thirds.
           </p>
         </div>
         <div className="legend" aria-label="Legend">
