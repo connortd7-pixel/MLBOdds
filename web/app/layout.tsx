@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import BottomTabBar from "./components/BottomTabBar";
 import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import SiteHeader from "./components/SiteHeader";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default function RootLayout({
       <body>
         <SiteHeader />
         {children}
+        <BottomTabBar />
         <ServiceWorkerRegister />
       </body>
     </html>
