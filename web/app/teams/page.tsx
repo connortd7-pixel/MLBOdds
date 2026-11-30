@@ -25,12 +25,16 @@ export default async function TeamsPage() {
             <a href="https://www.sportsmediawatch.com/nba-market-size-nfl-mlb-nhl-nielsen-ratings/" target="_blank" rel="noopener noreferrer">
               Nielsen ranking
             </a>{" "}
-            (2026–27; top 10 large, 11–20 medium, 21+ small; Toronto counts as large, the Athletics use Sacramento), or{" "}
-            <strong>attendance</strong>,{" "}
+            (2026–27; top 10 large, 11–20 medium, 21+ small; Toronto counts as large, the Athletics use Sacramento),{" "}
+            <strong>attendance</strong> (
             <a href="https://www.espn.com/mlb/attendance/_/year/2026" target="_blank" rel="noopener noreferrer">
               2026 average home attendance
-            </a>{" "}
-            split into thirds.
+            </a>
+            ), or <strong>payroll</strong> (
+            <a href="https://www.spotrac.com/mlb/payroll/_/year/2026/" target="_blank" rel="noopener noreferrer">
+              2026 total payroll
+            </a>
+            ). Attendance and payroll are split into thirds.
           </p>
         </div>
         <div className="legend" aria-label="Legend">

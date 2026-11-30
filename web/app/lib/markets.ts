@@ -96,6 +96,46 @@ export const TEAM_ATTENDANCE_2026: Record<string, number> = {
   "Athletics": 9867,
 };
 
+// ---------------------------------------------------------------------------------------------
+// 2026 total payroll (Spotrac's "Total Payroll" / allocations column).
+// Source: Spotrac, 2026 MLB team payrolls https://www.spotrac.com/mlb/payroll/_/year/2026/
+// Transcribed from a screenshot of the page supplied by the site owner (Spotrac blocks automated
+// access). Tier rule: equal thirds, like attendance. Both cutoffs fall at clear gaps
+// (#10 Red Sox $208.0M vs #11 Tigers $202.1M; #20 Reds $127.4M vs #21 Rockies $120.7M).
+
+export const TEAM_PAYROLL_2026: Record<string, number> = {
+  "New York Mets": 345165305,
+  "Los Angeles Dodgers": 339319244,
+  "New York Yankees": 306689555,
+  "Philadelphia Phillies": 291951676,
+  "Toronto Blue Jays": 275309179,
+  "Atlanta Braves": 263462438,
+  "Chicago Cubs": 250319956,
+  "Houston Astros": 239838783,
+  "San Diego Padres": 218252715,
+  "Boston Red Sox": 207988016,
+  "Detroit Tigers": 202081991,
+  "Arizona Diamondbacks": 192670027,
+  "Texas Rangers": 191262798,
+  "San Francisco Giants": 190174131,
+  "Los Angeles Angels": 182509023,
+  "Seattle Mariners": 170071014,
+  "Baltimore Orioles": 167039211,
+  "Kansas City Royals": 149648742,
+  "Milwaukee Brewers": 145943020,
+  "Cincinnati Reds": 127442248,
+  "Colorado Rockies": 120746751,
+  "Minnesota Twins": 115748036,
+  "Pittsburgh Pirates": 106728501,
+  "Chicago White Sox": 103330141,
+  "Washington Nationals": 101639888,
+  "Athletics": 98948812,
+  "Tampa Bay Rays": 95615469,
+  "St. Louis Cardinals": 94817098,
+  "Miami Marlins": 83298123,
+  "Cleveland Guardians": 72846014,
+};
+
 /** Rank (1 = highest) of each team by a numeric metric. */
 function rankBy(values: Record<string, number>): Record<string, number> {
   const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
@@ -103,15 +143,16 @@ function rankBy(values: Record<string, number>): Record<string, number> {
 }
 
 const ATTENDANCE_RANK = rankBy(TEAM_ATTENDANCE_2026);
+const PAYROLL_RANK = rankBy(TEAM_PAYROLL_2026);
 
 function thirds(rank: number): MarketTier {
   return rank <= 10 ? "large" : rank <= 20 ? "medium" : "small";
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tier bases: what "large / medium / small" is measured by. Add payroll here once there's a source.
+// Tier bases: what "large / medium / small" is measured by.
 
-export type TierBasis = "tv" | "attendance";
+export type TierBasis = "tv" | "attendance" | "payroll";
 
 export type TeamTier = {
   tier: MarketTier;
@@ -149,6 +190,14 @@ export const TIER_BASES: {
     tierLabels: { large: "High", medium: "Mid", small: "Low" },
     summary: "2026 average home attendance, in thirds",
   },
+  {
+    value: "payroll",
+    label: "Payroll",
+    heading: "By payroll",
+    rules: { large: "Top 10 payroll", medium: "Middle 10", small: "Bottom 10" },
+    tierLabels: { large: "High", medium: "Mid", small: "Low" },
+    summary: "2026 total payroll (Spotrac), in thirds",
+  },
 ];
 
 export function teamTier(basis: TierBasis, team: string): TeamTier | undefined {
@@ -160,6 +209,17 @@ export function teamTier(basis: TierBasis, team: string): TeamTier | undefined {
       detail: m.dmaRank ? `#${m.dmaRank}` : "CAN",
       title: m.market,
       order: m.dmaRank ?? 0,
+    };
+  }
+  if (basis === "payroll") {
+    const pay = TEAM_PAYROLL_2026[team];
+    if (pay == null) return undefined;
+    const rank = PAYROLL_RANK[team];
+    return {
+      tier: thirds(rank),
+      detail: `$${Math.round(pay / 1e6)}M`,
+      title: `$${pay.toLocaleString("en-US")} total payroll · #${rank} of 30`,
+      order: rank,
     };
   }
   const avg = TEAM_ATTENDANCE_2026[team];
