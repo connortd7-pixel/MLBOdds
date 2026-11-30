@@ -10,10 +10,14 @@ import {
   TONE_ICON,
   toneOf,
   winRate,
+  type BetStats,
 } from "../lib/format";
-import type { Split, TeamRow } from "./stats";
+import { MARKET_TIERS, TEAM_MARKETS, type MarketTier } from "../lib/markets";
+import type { Split, SplitStats, TeamRow } from "./stats";
 
-type SortKey = "team" | "games" | "mlRecord" | "mlRoi" | "mlPnl" | "ouRecord" | "overRoi" | "underRoi";
+type SortKey = "team" | "market" | "games" | "mlRecord" | "mlRoi" | "mlPnl" | "ouRecord" | "overRoi" | "underRoi";
+
+type TierFilter = "all" | MarketTier;
 
 const SPLITS: { value: Split; label: string }[] = [
   { value: "all", label: "All games" },
@@ -21,8 +25,16 @@ const SPLITS: { value: Split; label: string }[] = [
   { value: "away", label: "Away" },
 ];
 
+const TIER_FILTERS: { value: TierFilter; label: string }[] = [
+  { value: "all", label: "All markets" },
+  ...MARKET_TIERS.map((t) => ({ value: t.value, label: t.label })),
+];
+
+const TIER_ORDER: Record<MarketTier, number> = { large: 0, medium: 1, small: 2 };
+
 const COLUMNS: { key: SortKey; label: string; group?: string; title?: string }[] = [
   { key: "team", label: "Team" },
+  { key: "market", label: "Market", title: "Market size tier and Nielsen TV market rank" },
   { key: "games", label: "Games" },
   { key: "mlRecord", label: "Record", group: "ml", title: "Team's win–loss record in graded games" },
   { key: "mlRoi", label: "ROI", group: "ml", title: "Return on $100 bets on this team to win" },
@@ -32,8 +44,9 @@ const COLUMNS: { key: SortKey; label: string; group?: string; title?: string }[]
   { key: "underRoi", label: "Under ROI", group: "ou" },
 ];
 
-function Roi({ value, bets }: { value: number; bets: number }) {
-  if (bets === 0) return <span className="tone-even">—</span>;
+function Roi({ stats }: { stats: BetStats }) {
+  if (stats.wins + stats.losses + stats.pushes === 0) return <span className="tone-even">—</span>;
+  const value = roi(stats);
   const tone = toneOf(value);
   return (
     <span className={`roi-cell tone-${tone}`}>
@@ -42,15 +55,99 @@ function Roi({ value, bets }: { value: number; bets: number }) {
   );
 }
 
+function addStats(into: BetStats, s: BetStats) {
+  into.wins += s.wins;
+  into.losses += s.losses;
+  into.pushes += s.pushes;
+  into.pnl += s.pnl;
+}
+
+function sumSplits(list: SplitStats[]): SplitStats {
+  const total: SplitStats = {
+    games: 0,
+    ml: { wins: 0, losses: 0, pushes: 0, pnl: 0 },
+    over: { wins: 0, losses: 0, pushes: 0, pnl: 0 },
+    under: { wins: 0, losses: 0, pushes: 0, pnl: 0 },
+  };
+  for (const s of list) {
+    total.games += s.games;
+    addStats(total.ml, s.ml);
+    addStats(total.over, s.over);
+    addStats(total.under, s.under);
+  }
+  return total;
+}
+
+function StatCells({ s }: { s: SplitStats }) {
+  const mlBets = s.ml.wins + s.ml.losses + s.ml.pushes;
+  return (
+    <>
+      <td className="col-ml">{formatRecord(s.ml.wins, s.ml.losses)}</td>
+      <td className="col-ml"><Roi stats={s.ml} /></td>
+      <td className="col-ml">{mlBets === 0 ? "—" : formatPnL(s.ml.pnl)}</td>
+      <td className="col-ou">{formatRecord(s.over.wins, s.over.losses, s.over.pushes)}</td>
+      <td className="col-ou"><Roi stats={s.over} /></td>
+      <td className="col-ou"><Roi stats={s.under} /></td>
+    </>
+  );
+}
+
+function GroupHeader() {
+  return (
+    <tr className="group-row">
+      <th className="sticky-col" />
+      <th />
+      <th />
+      <th colSpan={3} scope="colgroup">Moneyline · betting this team</th>
+      <th colSpan={3} scope="colgroup">Totals · this team&apos;s games</th>
+    </tr>
+  );
+}
+
+function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
   const [split, setSplit] = useState<Split>("all");
+  const [tier, setTier] = useState<TierFilter>("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "mlRoi", desc: true });
+
+  const tierRows = useMemo(
+    () =>
+      MARKET_TIERS.map((t) => {
+        const members = teams.filter((row) => TEAM_MARKETS[row.team]?.tier === t.value);
+        return { ...t, teamCount: members.length, stats: sumSplits(members.map((m) => m[split])) };
+      }),
+    [teams, split]
+  );
 
   const rows = useMemo(() => {
     const value = (t: TeamRow): number | string => {
       const s = t[split];
+      const m = TEAM_MARKETS[t.team];
       switch (sort.key) {
         case "team": return t.team;
+        // Large first, then by Nielsen rank within the tier (Toronto, unranked, leads Large)
+        case "market": return m ? TIER_ORDER[m.tier] * 1000 + (m.dmaRank ?? 0) : 9999;
         case "games": return s.games;
         case "mlRecord": return winRate(s.ml);
         case "mlRoi": return roi(s.ml);
@@ -60,79 +157,122 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
         case "underRoi": return roi(s.under);
       }
     };
-    return [...teams].sort((a, b) => {
-      const va = value(a);
-      const vb = value(b);
-      const cmp = typeof va === "string" ? va.localeCompare(vb as string) : va - (vb as number);
-      return (sort.desc ? -cmp : cmp) || a.team.localeCompare(b.team);
-    });
-  }, [teams, split, sort]);
+    return teams
+      .filter((t) => tier === "all" || TEAM_MARKETS[t.team]?.tier === tier)
+      .sort((a, b) => {
+        const va = value(a);
+        const vb = value(b);
+        const cmp = typeof va === "string" ? va.localeCompare(vb as string) : va - (vb as number);
+        return (sort.desc ? -cmp : cmp) || a.team.localeCompare(b.team);
+      });
+  }, [teams, split, tier, sort]);
 
+  // Text and market columns read naturally ascending; numbers default to highest first
   const onSort = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "team" }));
+    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "team" && key !== "market" }));
 
   return (
     <>
       <div className="table-controls">
-        <div className="segmented" role="group" aria-label="Games to include">
-          {SPLITS.map((s) => (
-            <button key={s.value} type="button" aria-pressed={split === s.value} onClick={() => setSplit(s.value)}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <span className="section-meta">Click a column to sort</span>
+        <SegmentedControl label="Games to include" options={SPLITS} value={split} onChange={setSplit} />
+        <SegmentedControl label="Market size" options={TIER_FILTERS} value={tier} onChange={setTier} />
       </div>
 
-      <div className="panel table-wrap">
-        <table className="data-table num">
-          <thead>
-            <tr className="group-row">
-              <th className="sticky-col" />
-              <th />
-              <th colSpan={3} scope="colgroup">Moneyline · betting this team</th>
-              <th colSpan={3} scope="colgroup">Totals · this team&apos;s games</th>
-            </tr>
-            <tr>
-              {COLUMNS.map((c) => {
-                const active = sort.key === c.key;
-                return (
-                  <th
-                    key={c.key}
-                    scope="col"
-                    className={c.group ? `col-${c.group}` : c.key === "team" ? "sticky-col" : undefined}
-                    aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
-                  >
-                    <button type="button" onClick={() => onSort(c.key)} title={c.title}>
-                      {c.label}
-                      <span className="sort-arrow" aria-hidden="true">{active ? (sort.desc ? "↓" : "↑") : ""}</span>
-                    </button>
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">By market size</h2>
+          <span className="section-meta">Nielsen TV market rank: top 10, 11–20, 21+</span>
+        </div>
+        <div className="panel table-wrap">
+          <table className="data-table num">
+            <thead>
+              <GroupHeader />
+              <tr>
+                <th scope="col" className="sticky-col">Market</th>
+                <th scope="col">Teams</th>
+                <th scope="col" title="Team-games: a game between two teams in the same tier counts twice">Games</th>
+                <th scope="col" className="col-ml">Record</th>
+                <th scope="col" className="col-ml">ROI</th>
+                <th scope="col" className="col-ml">P&amp;L</th>
+                <th scope="col" className="col-ou">O–U–P</th>
+                <th scope="col" className="col-ou">Over ROI</th>
+                <th scope="col" className="col-ou">Under ROI</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tierRows.map((t) => (
+                <tr key={t.value} className={tier !== "all" && tier !== t.value ? "dimmed" : undefined}>
+                  <th scope="row" className="team-cell">
+                    <span className={`tier-badge tier-${t.value}`}>{t.label}</span>
+                    <span className="tier-rule">{t.rule}</span>
                   </th>
+                  <td>{t.teamCount}</td>
+                  <td>{fmtInt.format(t.stats.games)}</td>
+                  <StatCells s={t.stats} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="table-note-sm">
+          Each tier adds up its teams&apos; rows, so a game between two teams in the same tier counts once for each.
+        </p>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Teams</h2>
+          <span className="section-meta">{rows.length} teams · click a column to sort</span>
+        </div>
+        <div className="panel table-wrap">
+          <table className="data-table num">
+            <thead>
+              <GroupHeader />
+              <tr>
+                {COLUMNS.map((c) => {
+                  const active = sort.key === c.key;
+                  return (
+                    <th
+                      key={c.key}
+                      scope="col"
+                      className={c.group ? `col-${c.group}` : c.key === "team" ? "sticky-col" : undefined}
+                      aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
+                    >
+                      <button type="button" onClick={() => onSort(c.key)} title={c.title}>
+                        {c.label}
+                        <span className="sort-arrow" aria-hidden="true">{active ? (sort.desc ? "↓" : "↑") : ""}</span>
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((t) => {
+                const s = t[split];
+                const m = TEAM_MARKETS[t.team];
+                return (
+                  <tr key={t.team}>
+                    <th scope="row" className="team-cell">{t.team}</th>
+                    <td title={m?.market}>
+                      {m ? (
+                        <>
+                          <span className={`tier-badge tier-${m.tier}`}>{MARKET_TIERS.find((x) => x.value === m.tier)!.label}</span>
+                          <span className="tier-rank">{m.dmaRank ? `#${m.dmaRank}` : "CAN"}</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>{fmtInt.format(s.games)}</td>
+                    <StatCells s={s} />
+                  </tr>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((t) => {
-              const s = t[split];
-              const mlBets = s.ml.wins + s.ml.losses + s.ml.pushes;
-              const ouBets = s.over.wins + s.over.losses + s.over.pushes;
-              return (
-                <tr key={t.team}>
-                  <th scope="row" className="team-cell">{t.team}</th>
-                  <td>{fmtInt.format(s.games)}</td>
-                  <td className="col-ml">{formatRecord(s.ml.wins, s.ml.losses)}</td>
-                  <td className="col-ml"><Roi value={roi(s.ml)} bets={mlBets} /></td>
-                  <td className="col-ml">{mlBets === 0 ? "—" : formatPnL(s.ml.pnl)}</td>
-                  <td className="col-ou">{formatRecord(s.over.wins, s.over.losses, s.over.pushes)}</td>
-                  <td className="col-ou"><Roi value={roi(s.over)} bets={ouBets} /></td>
-                  <td className="col-ou"><Roi value={roi(s.under)} bets={ouBets} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </>
   );
 }
