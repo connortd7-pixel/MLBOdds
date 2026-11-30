@@ -139,14 +139,9 @@ button { font: inherit; color: inherit; }
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 15px;
 }
 
 .nav {
@@ -798,4 +793,29 @@ button { font: inherit; color: inherit; }
   .game-summary { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 14px; }
   .game-time { grid-column: 1 / -1; }
   .odds-table th, .odds-table td { padding: 9px 12px; }
+}
+
+/* ---------- Installed app: keep content clear of notches and home indicators ---------- */
+/* viewport-fit=cover (layout.tsx) lets the page reach the screen edges; these insets are 0 in a normal browser tab. */
+
+.site-header { padding-top: env(safe-area-inset-top); }
+.site-header-inner {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+.page {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+@media (max-width: 720px) {
+  .site-header-inner {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .page {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
 }

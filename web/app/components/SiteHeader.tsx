@@ -94,7 +94,8 @@ export default function SiteHeader() {
     <header className="site-header">
       <div className="site-header-inner">
         <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">⚾</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimization needed */}
+          <img className="brand-mark" src="/icon.svg" alt="" width={28} height={28} />
           Linewatch
         </Link>
         <nav className="nav" aria-label="Main">

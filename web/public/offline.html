@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Offline · Linewatch</title>
+  <!-- Self-contained: shown by the service worker when there's no connection, so no external files. -->
+  <style>
+    :root { --page: #f9f9f7; --surface: #fff; --ink: #0b0b0b; --ink-2: #52514e; --border: rgba(11,11,11,.1); --accent: #2a78d6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --border: rgba(255,255,255,.1); --accent: #3987e5; }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: var(--page); color: var(--ink);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main {
+      max-width: 380px; width: 100%; text-align: center; padding: 32px 24px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    }
+    svg { width: 72px; height: 72px; margin-bottom: 16px; }
+    h1 { font-size: 22px; letter-spacing: -0.02em; margin-bottom: 6px; }
+    p { color: var(--ink-2); }
+    button {
+      margin-top: 20px; padding: 10px 20px; border: 0; border-radius: 10px;
+      background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 512 512" aria-hidden="true">
+      <rect width="512" height="512" rx="112" fill="#256abf"/>
+      <circle cx="256" cy="256" r="150" fill="#fff"/>
+      <g fill="none" stroke="#d03b3b" stroke-linecap="round" stroke-width="10">
+        <path d="M 170 136 C 226 200, 226 312, 170 376"/>
+        <path d="M 342 136 C 286 200, 286 312, 342 376"/>
+      </g>
+    </svg>
+    <h1>You're offline</h1>
+    <p>Linewatch needs a connection to load odds and results. Check your connection and try again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>
