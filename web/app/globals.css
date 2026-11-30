@@ -17,6 +17,7 @@
   --accent: #2a78d6;
   --accent-ink: #1c5cab;
   --accent-wash: rgba(42, 120, 214, 0.1);
+  --tier-large-bg: #256abf;
   --gain: #006300;
   --gain-bar: #0ca30c;
   --gain-wash: rgba(12, 163, 12, 0.1);
@@ -42,6 +43,7 @@
     --accent: #3987e5;
     --accent-ink: #86b6ef;
     --accent-wash: rgba(57, 135, 229, 0.16);
+  --tier-large-bg: #1c5cab;
     --gain: #3cc23c;
     --gain-bar: #0ca30c;
     --gain-wash: rgba(12, 163, 12, 0.16);
@@ -67,6 +69,7 @@
   --accent: #3987e5;
   --accent-ink: #86b6ef;
   --accent-wash: rgba(57, 135, 229, 0.16);
+  --tier-large-bg: #1c5cab;
   --gain: #3cc23c;
   --gain-bar: #0ca30c;
   --gain-wash: rgba(12, 163, 12, 0.16);
@@ -631,6 +634,11 @@ button { font: inherit; color: inherit; }
 
 .data-table thead tr:last-child th {
   border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .data-table thead th button {
@@ -656,8 +664,28 @@ button { font: inherit; color: inherit; }
 .data-table tbody tr:hover td, .data-table tbody tr:hover th { background: var(--surface-hover); }
 
 /* Divider between the moneyline and totals column groups */
-.data-table .col-ou:nth-child(6),
-.data-table .group-row th:nth-child(4) { border-left: 1px solid var(--grid); }
+.data-table .col-ou:nth-child(7),
+.data-table .group-row th:nth-child(5) { border-left: 1px solid var(--grid); }
+
+/* Market size tiers: one hue at three strengths (ordered), always with a text label */
+.tier-badge {
+  display: inline-block;
+  min-width: 58px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.tier-large { background: var(--tier-large-bg); color: #fff; }
+.tier-medium { background: var(--accent-wash); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.tier-small { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.tier-rank { display: inline-block; min-width: 34px; margin-left: 6px; color: var(--ink-3); font-size: 12px; text-align: right; }
+.tier-rule { margin-left: 8px; color: var(--ink-3); font-size: 12px; font-weight: 500; }
+
+.data-table tbody tr.dimmed > * { opacity: 0.4; }
+
+.table-note-sm { margin-top: 8px; color: var(--ink-3); font-size: 12px; }
 
 /* Team column stays put while the rest of the table scrolls sideways on small screens */
 .team-cell, .data-table .sticky-col {

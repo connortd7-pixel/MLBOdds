@@ -20,6 +20,14 @@ export default async function TeamsPage() {
             A flat $100 at the best price across books: backing each team to win every game, and betting the over or
             the under in every game they played. {fmtInt.format(gamesGraded)} graded games, postseason included.
           </p>
+          <p className="page-sub">
+            Market size follows the{" "}
+            <a href="https://www.sportsmediawatch.com/nba-market-size-nfl-mlb-nhl-nielsen-ratings/" target="_blank" rel="noopener noreferrer">
+              Nielsen TV market ranking
+            </a>{" "}
+            (2026–27): top 10 is large, 11–20 medium, 21+ small. Toronto isn&apos;t measured by Nielsen and counts as
+            large; the Athletics are ranked by their current Sacramento market.
+          </p>
         </div>
         <div className="legend" aria-label="Legend">
           <span><span className="swatch" style={{ background: "var(--gain-bar)" }} />▲ Profitable</span>
