@@ -3,13 +3,13 @@ import { createClient } from "@supabase/supabase-js";
 // Server-only data loading for the dashboard. Runs at build time and then at most once per
 // revalidation window (see `revalidate` in page.tsx), never in the visitor's browser.
 
-const supabase = createClient(
+export const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_KEY!,
   { auth: { persistSession: false, autoRefreshToken: false } }
 );
 
-type OddsRow = {
+export type OddsRow = {
   game_id: string;
   bookmaker: string;
   ml_home: number | null;
@@ -24,7 +24,7 @@ type OddsRow = {
   total_under_price: number | null;
 };
 
-type ResultRow = {
+export type ResultRow = {
   game_id: string;
   home_score: number;
   away_score: number;
@@ -35,7 +35,7 @@ type ResultRow = {
 // so read in pages until a short page comes back. Queries must have a stable .order().
 const PAGE_SIZE = 1000;
 
-async function fetchAllPages<T>(
+export async function fetchAllPages<T>(
   query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
 ): Promise<{ data: T[]; error: unknown }> {
   const rows: T[] = [];
@@ -47,14 +47,12 @@ async function fetchAllPages<T>(
   }
 }
 
-export type BetStats = {
-  wins: number;
-  losses: number;
-  pushes: number;
-  pnl: number;
-};
+// BetStats, roi() and winRate() live in lib/format.ts so client components can use them
+// without importing this server-only module.
+import type { BetStats } from "../lib/format";
+export { roi, winRate, type BetStats } from "../lib/format";
 
-function initStats(): BetStats {
+export function initStats(): BetStats {
   return { wins: 0, losses: 0, pushes: 0, pnl: 0 };
 }
 
@@ -65,7 +63,7 @@ function calcProfit(odds: number, won: boolean): number {
 }
 
 // Returns the highest value for a field across all bookmaker rows (best line for bettor)
-function bestOf(rows: OddsRow[], field: keyof OddsRow): number | null {
+export function bestOf(rows: OddsRow[], field: keyof OddsRow): number | null {
   let best: number | null = null;
   for (const r of rows) {
     const v = r[field] as number | null;
@@ -74,28 +72,17 @@ function bestOf(rows: OddsRow[], field: keyof OddsRow): number | null {
   return best;
 }
 
-function recordBet(stats: BetStats, won: boolean, odds: number | null): void {
+export function recordBet(stats: BetStats, won: boolean, odds: number | null): void {
   if (odds == null) return;
   if (won) stats.wins++;
   else stats.losses++;
   stats.pnl += calcProfit(odds, won);
 }
 
-function recordPush(stats: BetStats): void {
+export function recordPush(stats: BetStats): void {
   stats.pushes++;
 }
 
-export function winRate(stats: BetStats): number {
-  const total = stats.wins + stats.losses;
-  if (total === 0) return 0;
-  return (stats.wins / total) * 100;
-}
-
-export function roi(stats: BetStats): number {
-  const totalBets = stats.wins + stats.losses + stats.pushes;
-  if (totalBets === 0) return 0;
-  return (stats.pnl / (totalBets * 100)) * 100;
-}
 
 export type AllStats = {
   over: BetStats;
