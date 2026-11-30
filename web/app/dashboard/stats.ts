@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { seasonOf, type SeasonContext } from "../lib/seasons";
+import { computeWatchlist, WATCHLIST_FOUND_IN, type WatchlistData } from "./watchlist";
 
 // Server-only data loading for the dashboard. Runs at build time and then at most once per
 // revalidation window (see `revalidate` in page.tsx), never in the visitor's browser.
@@ -97,7 +98,12 @@ export type AllStats = {
   awayPlusOneHalf: BetStats;
 };
 
-export type DashboardData = { stats: AllStats; gamesGraded: number } | null;
+export type DashboardData = {
+  stats: AllStats;
+  gamesGraded: number;
+  /** `baseline` is the season the patterns were found in; null when viewing that season itself */
+  watchlist: { season: WatchlistData; baseline: WatchlistData | null };
+} | null;
 
 export const ODDS_COLUMNS =
   "game_id, bookmaker, ml_home, ml_away, spread_home, spread_home_price, spread_away, spread_away_price, total_over, total_over_price, total_under, total_under_price";
@@ -266,11 +272,24 @@ export async function loadDashboardData(
   }
 
   if (graded === 0) return { context, data: null };
+
+  // Watchlist: this season, plus the season the patterns were found in as the reference
+  const oddsByGame = new Map(Object.entries(oddsMap));
+  const watchlist = computeWatchlist(finalResults, oddsByGame);
+  const baselineResults =
+    context.season > WATCHLIST_FOUND_IN
+      ? results.filter((r) => isFinal(r) && seasonByGame.get(r.game_id) === WATCHLIST_FOUND_IN)
+      : [];
+
   return {
     context,
     data: {
       gamesGraded: graded,
       stats: { over, under, homeML, awayML, favoriteML, underdogML, homeSpread, awaySpread, awayPlusOneHalf },
+      watchlist: {
+        season: watchlist,
+        baseline: baselineResults.length ? computeWatchlist(baselineResults, oddsByGame) : null,
+      },
     },
   };
 }

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import SeasonPicker from "../components/SeasonPicker";
 import { EVEN_BAND, fmtInt, formatPnL, formatRoi, TONE_ICON, TONE_TEXT, toneOf } from "../lib/format";
 import { loadDashboardData, roi, winRate, type AllStats, type BetStats } from "./stats";
+import WatchlistSection from "./WatchlistSection";
 
 // Rendered by /dashboard (latest season) and /dashboard/[season]. Caching is set on those routes.
 
@@ -206,6 +207,8 @@ export default async function DashboardView({ season }: { season?: number }) {
           </div>
         </section>
       ))}
+
+      <WatchlistSection season={context.season} watchlist={data.watchlist} />
     </main>
   );
 }
