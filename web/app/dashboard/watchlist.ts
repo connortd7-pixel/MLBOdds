@@ -2,12 +2,19 @@
 // out-of-sample test. The rules are FIXED as of Nov 2026 so later seasons are a fair test:
 // don't tune thresholds to make 2027 look better. Add new patterns as new entries instead.
 //
-// All bets are a flat 1 unit at the best price across books unless the pattern says otherwise.
-// Server-only (used by dashboard/stats.ts).
+// All bets are a flat 1 unit at the best price across WATCHLIST_BOOKS unless the pattern says
+// otherwise. Server-only (used by dashboard/stats.ts).
 
 import type { OddsRow, ResultRow } from "./stats";
 
 export const WATCHLIST_FOUND_IN = 2026;
+
+/**
+ * The books the patterns were found with. Fixed: books added later (BetRivers, Bally Bet and betPARX
+ * from 2027) are excluded here, since an extra book improves every "best price" and would make later
+ * seasons look better than 2026 for reasons unrelated to the pattern.
+ */
+export const WATCHLIST_BOOKS: readonly string[] = ["betmgm", "draftkings", "fanduel"];
 
 /** Running mean / sample SD of per-bet profit in units. */
 class Acc {
@@ -72,14 +79,14 @@ export function computeWatchlist(finalResults: ResultRow[], oddsByGame: Map<stri
   const dogs = new Acc();
 
   for (const r of finalResults) {
-    const rows = oddsByGame.get(r.game_id);
-    if (!rows || rows.length === 0) continue;
+    const rows = (oddsByGame.get(r.game_id) ?? []).filter((x) => WATCHLIST_BOOKS.includes(x.bookmaker));
+    if (rows.length === 0) continue;
     const homeMargin = r.home_score - r.away_score;
     const runs = r.home_score + r.away_score;
 
     // 1. Line shopping: only games all three books priced on the moneyline, both sides bet.
     const mlRows = rows.filter((x) => x.ml_home != null && x.ml_away != null);
-    if (new Set(mlRows.map((x) => x.bookmaker)).size === 3) {
+    if (new Set(mlRows.map((x) => x.bookmaker)).size === WATCHLIST_BOOKS.length) {
       for (const x of mlRows) {
         let acc = shoppingBooks.get(x.bookmaker);
         if (!acc) shoppingBooks.set(x.bookmaker, (acc = new Acc()));

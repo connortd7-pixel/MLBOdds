@@ -96,8 +96,8 @@ Note: Frontend variables must be prefixed with `NEXT_PUBLIC_` to be accessible i
 ### The Odds API
 - **Docs:** https://the-odds-api.com/liveapi/guides/v4/
 - **Endpoint:** `GET /v4/sports/baseball_mlb/odds`
-- **Key params:** `regions=us`, `oddsFormat=american`, `dateFormat=iso`, `bookmakers=betmgm,draftkings,fanduel,caesars`
-- **Quota:** Each bookmaker in a request counts as one request. Free tier = 500/month. Check `x-requests-remaining` header after each call.
+- **Key params:** `regions=us`, `oddsFormat=american`, `dateFormat=iso`, `bookmakers=betmgm,draftkings,fanduel,betrivers,ballybet,betparx` (BetRivers, Bally Bet, betPARX added for 2027; Caesars is `williamhill_us` and needs a paid plan)
+- **Quota:** 1 credit per market per region; up to 10 bookmakers count as one region. 3 markets = 3 credits per run (~90/month). Free tier = 500/month. Check the `x-requests-remaining` header after each call.
 
 ### MLB Stats API
 - **Free, no API key required**

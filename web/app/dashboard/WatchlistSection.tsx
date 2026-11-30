@@ -1,12 +1,8 @@
+import { bookLabel } from "../lib/books";
 import { fmtInt, formatRoi, TONE_ICON, toneOf } from "../lib/format";
-import { WATCHLIST_FOUND_IN, type PatternStat, type WatchlistData } from "./watchlist";
+import { WATCHLIST_BOOKS, WATCHLIST_FOUND_IN, type PatternStat, type WatchlistData } from "./watchlist";
 
-const BOOK_LABELS: Record<string, string> = {
-  fanduel: "FanDuel",
-  draftkings: "DraftKings",
-  betmgm: "BetMGM",
-  caesars: "Caesars",
-};
+const WATCHLIST_BOOK_NAMES = WATCHLIST_BOOKS.map(bookLabel).join(", ");
 
 type Status = "Too early" | "Holding up" | "Not holding" | "Inconclusive";
 
@@ -74,7 +70,7 @@ type Row = {
 const ROWS: Row[] = [
   {
     name: "Shop all three books",
-    rule: "Both sides of every game all 3 books priced: best price vs each single book",
+    rule: `Both sides of every game ${WATCHLIST_BOOK_NAMES} all priced: best price vs each single book`,
     cell: (w) => <Gap value={shoppingGap(w).gap} bets={shoppingGap(w).bets} />,
     bets: (w) => w.shopping.best.bets,
     z: () => null,
@@ -82,7 +78,7 @@ const ROWS: Row[] = [
       `Best of 3: ${formatRoi(w.shopping.best.roi)}; ` +
       Object.entries(w.shopping.books)
         .sort((a, b) => b[1].roi - a[1].roi)
-        .map(([k, v]) => `${BOOK_LABELS[k] ?? k} ${formatRoi(v.roi)}`)
+        .map(([k, v]) => `${bookLabel(k)} ${formatRoi(v.roi)}`)
         .join(", "),
     status: (w) => gapStatus(shoppingGap(w).gap, shoppingGap(w).bets),
   },
@@ -138,10 +134,10 @@ export default function WatchlistSection({
         {inSample
           ? `These are the ${WATCHLIST_FOUND_IN} numbers the patterns were found in, so they're expected to look ` +
             `better than they'll hold up. From ${WATCHLIST_FOUND_IN + 1}, this section tests the same fixed rules on ` +
-            `new games. Research, not betting advice.`
+            `new games. All patterns use only ${WATCHLIST_BOOK_NAMES}, the books they were found with. Research, not betting advice.`
           : `Out-of-sample test: the same rules, unchanged since ${WATCHLIST_FOUND_IN}, on ${season} games. A status ` +
             `needs at least ${MIN_BETS} bets; “Holding up” on an ROI means at least one standard error above zero. ` +
-            `Research, not betting advice.`}
+            `All patterns use only ${WATCHLIST_BOOK_NAMES}. Research, not betting advice.`}
       </p>
       <div className="panel table-wrap">
         <table className="data-table watchlist-table num">

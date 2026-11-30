@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import SeasonPicker from "../components/SeasonPicker";
+import { booksForSeason } from "../lib/books";
 import { EVEN_BAND, fmtInt, formatPnL, formatRoi, TONE_ICON, TONE_TEXT, toneOf } from "../lib/format";
 import { loadDashboardData, roi, winRate, type AllStats, type BetStats } from "./stats";
 import WatchlistSection from "./WatchlistSection";
@@ -144,8 +145,8 @@ export default async function DashboardView({ season }: { season?: number }) {
         <div className="eyebrow">{context.season} season performance</div>
         <h1 className="page-title">What if you bet every game?</h1>
         <p className="page-sub">
-          A flat $100 on each side of every graded game, always at the best price across BetMGM, DraftKings, and
-          FanDuel. Updated hourly; last refreshed {refreshed}.
+          {`A flat $100 on each side of every graded game, always at the best price across ${booksForSeason(context.season)}. ` +
+            `Updated hourly; last refreshed ${refreshed}.`}
         </p>
       </div>
       <SeasonPicker context={context} basePath="/dashboard" />
