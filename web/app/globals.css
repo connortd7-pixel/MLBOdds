@@ -701,6 +701,37 @@ button { font: inherit; color: inherit; }
   font-weight: 500;
 }
 
+/* Offseason notice (Today / Yesterday with no games) */
+.offseason {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 24px;
+  padding: 24px;
+}
+.offseason-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.offseason-text { color: var(--ink-2); margin-top: 8px; max-width: 46ch; }
+.offseason-links { display: flex; flex-direction: column; gap: 8px; }
+.offseason-links-label { color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.offseason-link {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.offseason-link:hover { border-color: var(--accent); background: var(--accent-wash); }
+.offseason-link strong { font-weight: 600; }
+.offseason-link span { color: var(--ink-3); font-size: 13px; }
+@media (max-width: 720px) {
+  .offseason { grid-template-columns: 1fr; padding: 18px; }
+}
+
+/* Anchor targets land below the sticky header */
+#watchlist { scroll-margin-top: 80px; }
+
 /* Watchlist table */
 .watchlist-table .watch-name {
   white-space: normal;

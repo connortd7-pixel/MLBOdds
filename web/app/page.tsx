@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import supabase from "./supabase";
 import { etDayStart, formatEtDay } from "./lib/et";
 import { BOOKMAKERS, BOOKMAKER_LABELS } from "./lib/books";
+import { getSeasonStatus, type SeasonStatus } from "./lib/mlbSeason";
+import OffseasonNotice from "./components/OffseasonNotice";
 
 type OddsRow = {
   ml_home: number | null;
@@ -69,6 +71,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [activeGame, setActiveGame] = useState<string | null>(null);
   const [todayLabel, setTodayLabel] = useState<string>("");
+  const [seasonStatus, setSeasonStatus] = useState<SeasonStatus | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -85,6 +88,8 @@ export default function Home() {
         .order("commence_time");
 
       if (!gamesData || gamesData.length === 0) {
+        // No games: work out whether it's the offseason or just an off day
+        setSeasonStatus(await getSeasonStatus());
         setLoading(false);
         return;
       }
@@ -116,7 +121,9 @@ export default function Home() {
           <h1 className="page-title">{todayLabel || " "}</h1>
           <p className="page-sub">Moneyline, run line, and totals across books. Tap a game to compare prices.</p>
         </div>
-        {!loading && <span className="chip num">{games.length} {games.length === 1 ? "game" : "games"}</span>}
+        {!loading && seasonStatus?.phase !== "offseason" && (
+          <span className="chip num">{games.length} {games.length === 1 ? "game" : "games"}</span>
+        )}
       </div>
 
       {loading ? (
@@ -126,10 +133,14 @@ export default function Home() {
           ))}
         </div>
       ) : games.length === 0 ? (
-        <div className="panel state state-empty">
-          <strong>No games on the board today</strong>
-          <span>Odds are fetched each morning at 10 AM ET during the season.</span>
-        </div>
+        seasonStatus?.phase === "offseason" ? (
+          <OffseasonNotice status={seasonStatus} />
+        ) : (
+          <div className="panel state state-empty">
+            <strong>No games on the board today</strong>
+            <span>Odds are fetched each morning at 10 AM ET.</span>
+          </div>
+        )
       ) : (
         <div className="game-list">
           {games.map((game) => {
