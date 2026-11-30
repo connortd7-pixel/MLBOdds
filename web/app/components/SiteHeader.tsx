@@ -8,6 +8,7 @@ const NAV = [
   { href: "/", label: "Today" },
   { href: "/results", label: "Yesterday" },
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/teams", label: "Teams" },
 ];
 
 type Theme = "system" | "light" | "dark";

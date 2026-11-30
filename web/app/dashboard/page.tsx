@@ -1,35 +1,10 @@
+import { EVEN_BAND, fmtInt, formatPnL, formatRoi, TONE_ICON, TONE_TEXT, toneOf } from "../lib/format";
 import { loadDashboardData, roi, winRate, type AllStats, type BetStats } from "./stats";
 
 // Prerendered and served from cache; regenerated in the background at most once an hour.
 // New results land once a day (10 AM ET), so an hour of staleness is the worst case.
 // If a regeneration fails, the last good page keeps being served.
 export const revalidate = 3600;
-
-const fmtInt = new Intl.NumberFormat("en-US");
-
-function formatPnL(pnl: number): string {
-  const abs = fmtInt.format(Math.abs(Math.round(pnl)));
-  return pnl >= 0 ? `+$${abs}` : `−$${abs}`;
-}
-
-function formatRoi(r: number): string {
-  const abs = Math.abs(r).toFixed(1);
-  return r >= 0 ? `+${abs}%` : `−${abs}%`;
-}
-
-// Within ±0.5% ROI counts as break-even: too close to call at this sample size.
-const EVEN_BAND = 0.5;
-
-type Tone = "gain" | "loss" | "even";
-
-function toneOf(roiVal: number): Tone {
-  if (roiVal >= EVEN_BAND) return "gain";
-  if (roiVal <= -EVEN_BAND) return "loss";
-  return "even";
-}
-
-const TONE_ICON: Record<Tone, string> = { gain: "▲", loss: "▼", even: "●" };
-const TONE_TEXT: Record<Tone, string> = { gain: "profitable", loss: "losing", even: "about break-even" };
 
 type MarketKey = keyof AllStats;
 

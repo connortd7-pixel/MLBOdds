@@ -569,6 +569,107 @@ button { font: inherit; color: inherit; }
 .fact-label { color: var(--ink-3); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .fact-value { font-weight: 600; font-size: 13px; margin-top: 1px; }
 
+/* ---------- Teams table ---------- */
+
+.table-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+.segmented button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+.segmented button:hover { color: var(--ink); }
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow), 0 0 0 1px var(--border);
+}
+
+.table-wrap { overflow-x: auto; }
+
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.data-table th, .data-table td {
+  padding: 9px 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+.data-table th:first-child, .data-table td:first-child { text-align: left; }
+
+.data-table .group-row th {
+  padding: 10px 14px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.data-table thead tr:last-child th {
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table thead th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.data-table thead th button:hover { color: var(--ink); }
+.data-table thead th[aria-sort] button { color: var(--accent-ink); }
+.sort-arrow { display: inline-block; width: 10px; text-align: center; }
+
+.data-table tbody td, .data-table tbody th { border-top: 1px solid var(--grid); }
+.data-table tbody tr:first-child td, .data-table tbody tr:first-child th { border-top: 0; }
+.data-table tbody tr:hover td, .data-table tbody tr:hover th { background: var(--surface-hover); }
+
+/* Divider between the moneyline and totals column groups */
+.data-table .col-ou:nth-child(6),
+.data-table .group-row th:nth-child(4) { border-left: 1px solid var(--grid); }
+
+/* Team column stays put while the rest of the table scrolls sideways on small screens */
+.team-cell, .data-table .sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.team-cell { font-weight: 600; font-size: 14px; }
+
+.roi-cell { font-weight: 650; }
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 720px) {
