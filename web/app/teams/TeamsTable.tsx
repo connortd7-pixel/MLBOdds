@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   fmtInt,
   formatPnL,
@@ -21,8 +21,8 @@ type TierFilter = "all" | MarketTier;
 
 const SPLITS: { value: Split; label: string }[] = [
   { value: "all", label: "All games" },
-  { value: "home", label: "Home" },
-  { value: "away", label: "Away" },
+  { value: "home", label: "Home games" },
+  { value: "away", label: "Away games" },
 ];
 
 const BASIS_OPTIONS = TIER_BASES.map((b) => ({ value: b.value, label: b.label }));
@@ -101,7 +101,8 @@ function GroupHeader() {
   );
 }
 
-function SegmentedControl<T extends string>({
+/** Labeled native dropdown: the OS picker on phones, keyboard and screen-reader friendly everywhere. */
+function SelectControl<T extends string>({
   label,
   options,
   value,
@@ -112,13 +113,22 @@ function SegmentedControl<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  const id = useId();
   return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
+    <div className="select-field">
+      <label htmlFor={id} className="control-label">{label}</label>
+      <div className="select-wrap">
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <svg className="select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
     </div>
   );
 }
@@ -184,12 +194,9 @@ export default function TeamsTable({ teams, season }: { teams: TeamRow[]; season
   return (
     <>
       <div className="table-controls">
-        <SegmentedControl label="Games to include" options={SPLITS} value={split} onChange={setSplit} />
-        <div className="control-group">
-          <span className="control-label">Tier by</span>
-          <SegmentedControl label="Tier by" options={BASIS_OPTIONS} value={basis} onChange={setBasis} />
-        </div>
-        <SegmentedControl label="Tier filter" options={tierFilters} value={tier} onChange={setTier} />
+        <SelectControl label="Games" options={SPLITS} value={split} onChange={setSplit} />
+        <SelectControl label="Tier by" options={BASIS_OPTIONS} value={basis} onChange={setBasis} />
+        <SelectControl label="Show" options={tierFilters} value={tier} onChange={setTier} />
       </div>
 
       <section className="section">

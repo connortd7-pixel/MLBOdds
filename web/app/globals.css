@@ -572,11 +572,45 @@ button { font: inherit; color: inherit; }
 
 .table-controls {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-end;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+/* Labeled dropdowns (Teams page filters) */
+.select-field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.select-wrap { position: relative; }
+.select-wrap select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.select-wrap select:hover { border-color: var(--accent); }
+.select-wrap select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.select-chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  /* Two columns on phones (three is too tight for "Attendance" at 16px); 16px text stops iOS zooming in on tap */
+  .table-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .select-field { min-width: 0; }
+  .select-wrap select { font-size: 16px; padding: 8px 28px 8px 10px; }
+  .select-chevron { right: 9px; }
 }
 
 .segmented {
@@ -603,7 +637,6 @@ button { font: inherit; color: inherit; }
   box-shadow: var(--shadow), 0 0 0 1px var(--border);
 }
 
-.control-group { display: inline-flex; align-items: center; gap: 8px; }
 .control-label { color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 
 .table-wrap { overflow-x: auto; }
