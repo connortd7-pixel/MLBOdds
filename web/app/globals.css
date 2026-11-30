@@ -253,7 +253,8 @@ button { font: inherit; color: inherit; }
   margin-bottom: 12px;
 }
 
-.section-title { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.section-head { flex-wrap: wrap; row-gap: 2px; }
+.section-title { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
 .section-meta { color: var(--ink-3); font-size: 13px; }
 
 .panel {
@@ -607,6 +608,9 @@ button { font: inherit; color: inherit; }
   box-shadow: var(--shadow), 0 0 0 1px var(--border);
 }
 
+.control-group { display: inline-flex; align-items: center; gap: 8px; }
+.control-label { color: var(--ink-3); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
 .table-wrap { overflow-x: auto; }
 
 .data-table {
@@ -686,6 +690,32 @@ button { font: inherit; color: inherit; }
 .data-table tbody tr.dimmed > * { opacity: 0.4; }
 
 .table-note-sm { margin-top: 8px; color: var(--ink-3); font-size: 12px; }
+
+.data-note {
+  margin: -4px 0 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Season picker: links styled like the segmented buttons */
+.season-picker { display: inline-flex; align-items: center; gap: 8px; }
+.season-picker .segmented a {
+  padding: 5px 12px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.season-picker .segmented a:hover { color: var(--ink); }
+.season-picker .segmented a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow), 0 0 0 1px var(--border);
+}
 
 /* Team column stays put while the rest of the table scrolls sideways on small screens */
 .team-cell, .data-table .sticky-col {

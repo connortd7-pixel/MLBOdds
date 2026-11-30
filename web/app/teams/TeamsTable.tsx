@@ -12,7 +12,7 @@ import {
   winRate,
   type BetStats,
 } from "../lib/format";
-import { MARKET_TIERS, TEAM_MARKETS, type MarketTier } from "../lib/markets";
+import { dataSeasonFor, MARKET_TIERS, TIER_BASES, teamTier, type MarketTier, type TierBasis } from "../lib/markets";
 import type { Split, SplitStats, TeamRow } from "./stats";
 
 type SortKey = "team" | "market" | "games" | "mlRecord" | "mlRoi" | "mlPnl" | "ouRecord" | "overRoi" | "underRoi";
@@ -25,16 +25,13 @@ const SPLITS: { value: Split; label: string }[] = [
   { value: "away", label: "Away" },
 ];
 
-const TIER_FILTERS: { value: TierFilter; label: string }[] = [
-  { value: "all", label: "All markets" },
-  ...MARKET_TIERS.map((t) => ({ value: t.value, label: t.label })),
-];
+const BASIS_OPTIONS = TIER_BASES.map((b) => ({ value: b.value, label: b.label }));
 
 const TIER_ORDER: Record<MarketTier, number> = { large: 0, medium: 1, small: 2 };
 
 const COLUMNS: { key: SortKey; label: string; group?: string; title?: string }[] = [
   { key: "team", label: "Team" },
-  { key: "market", label: "Market", title: "Market size tier and Nielsen TV market rank" },
+  { key: "market", label: "Tier", title: "Tier and the value it's based on" },
   { key: "games", label: "Games" },
   { key: "mlRecord", label: "Record", group: "ml", title: "Team's win–loss record in graded games" },
   { key: "mlRoi", label: "ROI", group: "ml", title: "Return on $100 bets on this team to win" },
@@ -126,28 +123,41 @@ function SegmentedControl<T extends string>({
   );
 }
 
-export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
+export default function TeamsTable({ teams, season }: { teams: TeamRow[]; season: number }) {
   const [split, setSplit] = useState<Split>("all");
+  const [basis, setBasis] = useState<TierBasis>("tv");
   const [tier, setTier] = useState<TierFilter>("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "mlRoi", desc: true });
 
-  const tierRows = useMemo(
-    () =>
-      MARKET_TIERS.map((t) => {
-        const members = teams.filter((row) => TEAM_MARKETS[row.team]?.tier === t.value);
-        return { ...t, teamCount: members.length, stats: sumSplits(members.map((m) => m[split])) };
-      }),
-    [teams, split]
-  );
+  const basisInfo = TIER_BASES.find((b) => b.value === basis)!;
+  const dataSeason = dataSeasonFor(basis, season);
+  const tierFilters: { value: TierFilter; label: string }[] = [
+    { value: "all", label: "All tiers" },
+    ...MARKET_TIERS.map((t) => ({ value: t.value, label: basisInfo.tierLabels[t.value] })),
+  ];
+
+  const tierRows = useMemo(() => {
+    const info = TIER_BASES.find((b) => b.value === basis)!;
+    return MARKET_TIERS.map((t) => {
+      const members = teams.filter((row) => teamTier(basis, row.team, season)?.tier === t.value);
+      return {
+        value: t.value,
+        label: info.tierLabels[t.value],
+        rule: info.rules[t.value],
+        teamCount: members.length,
+        stats: sumSplits(members.map((m) => m[split])),
+      };
+    });
+  }, [teams, split, basis, season]);
 
   const rows = useMemo(() => {
     const value = (t: TeamRow): number | string => {
       const s = t[split];
-      const m = TEAM_MARKETS[t.team];
+      const m = teamTier(basis, t.team, season);
       switch (sort.key) {
         case "team": return t.team;
-        // Large first, then by Nielsen rank within the tier (Toronto, unranked, leads Large)
-        case "market": return m ? TIER_ORDER[m.tier] * 1000 + (m.dmaRank ?? 0) : 9999;
+        // Biggest tier first, then by the basis's own rank within the tier
+        case "market": return m ? TIER_ORDER[m.tier] * 1000 + m.order : 9999;
         case "games": return s.games;
         case "mlRecord": return winRate(s.ml);
         case "mlRoi": return roi(s.ml);
@@ -158,14 +168,14 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
       }
     };
     return teams
-      .filter((t) => tier === "all" || TEAM_MARKETS[t.team]?.tier === tier)
+      .filter((t) => tier === "all" || teamTier(basis, t.team, season)?.tier === tier)
       .sort((a, b) => {
         const va = value(a);
         const vb = value(b);
         const cmp = typeof va === "string" ? va.localeCompare(vb as string) : va - (vb as number);
         return (sort.desc ? -cmp : cmp) || a.team.localeCompare(b.team);
       });
-  }, [teams, split, tier, sort]);
+  }, [teams, split, tier, sort, basis, season]);
 
   // Text and market columns read naturally ascending; numbers default to highest first
   const onSort = (key: SortKey) =>
@@ -175,20 +185,29 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
     <>
       <div className="table-controls">
         <SegmentedControl label="Games to include" options={SPLITS} value={split} onChange={setSplit} />
-        <SegmentedControl label="Market size" options={TIER_FILTERS} value={tier} onChange={setTier} />
+        <div className="control-group">
+          <span className="control-label">Tier by</span>
+          <SegmentedControl label="Tier by" options={BASIS_OPTIONS} value={basis} onChange={setBasis} />
+        </div>
+        <SegmentedControl label="Tier filter" options={tierFilters} value={tier} onChange={setTier} />
       </div>
 
       <section className="section">
         <div className="section-head">
-          <h2 className="section-title">By market size</h2>
-          <span className="section-meta">Nielsen TV market rank: top 10, 11–20, 21+</span>
+          <h2 className="section-title">{basisInfo.heading}</h2>
+          <span className="section-meta">{basisInfo.summary(dataSeason)}</span>
         </div>
+        {dataSeason !== season && (
+          <p className="data-note" role="note">
+            {season} {basisInfo.label.toLowerCase()} data hasn&apos;t been added yet, so these tiers use {dataSeason}.
+          </p>
+        )}
         <div className="panel table-wrap">
           <table className="data-table num">
             <thead>
               <GroupHeader />
               <tr>
-                <th scope="col" className="sticky-col">Market</th>
+                <th scope="col" className="sticky-col">Tier</th>
                 <th scope="col">Teams</th>
                 <th scope="col" title="Team-games: a game between two teams in the same tier counts twice">Games</th>
                 <th scope="col" className="col-ml">Record</th>
@@ -250,15 +269,15 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
             <tbody>
               {rows.map((t) => {
                 const s = t[split];
-                const m = TEAM_MARKETS[t.team];
+                const m = teamTier(basis, t.team, season);
                 return (
                   <tr key={t.team}>
                     <th scope="row" className="team-cell">{t.team}</th>
-                    <td title={m?.market}>
+                    <td title={m?.title}>
                       {m ? (
                         <>
-                          <span className={`tier-badge tier-${m.tier}`}>{MARKET_TIERS.find((x) => x.value === m.tier)!.label}</span>
-                          <span className="tier-rank">{m.dmaRank ? `#${m.dmaRank}` : "CAN"}</span>
+                          <span className={`tier-badge tier-${m.tier}`}>{basisInfo.tierLabels[m.tier]}</span>
+                          <span className="tier-rank">{m.detail}</span>
                         </>
                       ) : (
                         "—"
