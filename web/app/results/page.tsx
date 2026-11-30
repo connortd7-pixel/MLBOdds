@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import supabase from "../supabase";
 import { etDayStart, formatEtDay } from "../lib/et";
+import { getSeasonStatus, type SeasonStatus } from "../lib/mlbSeason";
+import OffseasonNotice from "../components/OffseasonNotice";
 
 type GameResult = {
   game_id: string;
@@ -53,6 +55,7 @@ export default function Results() {
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [dateLabel, setDateLabel] = useState("");
+  const [seasonStatus, setSeasonStatus] = useState<SeasonStatus | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -69,6 +72,8 @@ export default function Results() {
         .order("commence_time");
 
       if (!gamesData || gamesData.length === 0) {
+        // No games: work out whether it's the offseason or just an off day
+        setSeasonStatus(await getSeasonStatus());
         setLoading(false);
         return;
       }
@@ -123,7 +128,7 @@ export default function Results() {
           <h1 className="page-title">{dateLabel || " "}</h1>
           <p className="page-sub">Final scores with how the run line and total settled.</p>
         </div>
-        {!loading && <span className="chip num">{finals.length} final</span>}
+        {!loading && seasonStatus?.phase !== "offseason" && <span className="chip num">{finals.length} final</span>}
       </div>
 
       {loading ? (
@@ -133,10 +138,14 @@ export default function Results() {
           ))}
         </div>
       ) : games.length === 0 ? (
-        <div className="panel state state-empty">
-          <strong>No games yesterday</strong>
-          <span>Results are recorded each morning for the previous day&apos;s games.</span>
-        </div>
+        seasonStatus?.phase === "offseason" ? (
+          <OffseasonNotice status={seasonStatus} />
+        ) : (
+          <div className="panel state state-empty">
+            <strong>No games yesterday</strong>
+            <span>Results are recorded each morning for the previous day&apos;s games.</span>
+          </div>
+        )
       ) : (
         <>
           {finals.length > 0 && (

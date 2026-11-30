@@ -125,7 +125,7 @@ export default function WatchlistSection({
   const inSample = season === WATCHLIST_FOUND_IN;
 
   return (
-    <section className="section">
+    <section className="section" id="watchlist">
       <div className="section-head">
         <h2 className="section-title">Watchlist</h2>
         <span className="section-meta">Patterns found in {WATCHLIST_FOUND_IN}, tested on later seasons</span>
