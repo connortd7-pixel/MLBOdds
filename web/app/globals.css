@@ -691,6 +691,32 @@ button { font: inherit; color: inherit; }
 
 .table-note-sm { margin-top: 8px; color: var(--ink-3); font-size: 12px; }
 
+.data-note {
+  margin: -4px 0 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Season picker: links styled like the segmented buttons */
+.season-picker { display: inline-flex; align-items: center; gap: 8px; }
+.season-picker .segmented a {
+  padding: 5px 12px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.season-picker .segmented a:hover { color: var(--ink); }
+.season-picker .segmented a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow), 0 0 0 1px var(--border);
+}
+
 /* Team column stays put while the rest of the table scrolls sideways on small screens */
 .team-cell, .data-table .sticky-col {
   position: sticky;

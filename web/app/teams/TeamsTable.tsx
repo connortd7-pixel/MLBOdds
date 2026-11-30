@@ -12,7 +12,7 @@ import {
   winRate,
   type BetStats,
 } from "../lib/format";
-import { MARKET_TIERS, TIER_BASES, teamTier, type MarketTier, type TierBasis } from "../lib/markets";
+import { dataSeasonFor, MARKET_TIERS, TIER_BASES, teamTier, type MarketTier, type TierBasis } from "../lib/markets";
 import type { Split, SplitStats, TeamRow } from "./stats";
 
 type SortKey = "team" | "market" | "games" | "mlRecord" | "mlRoi" | "mlPnl" | "ouRecord" | "overRoi" | "underRoi";
@@ -123,37 +123,37 @@ function SegmentedControl<T extends string>({
   );
 }
 
-export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
+export default function TeamsTable({ teams, season }: { teams: TeamRow[]; season: number }) {
   const [split, setSplit] = useState<Split>("all");
   const [basis, setBasis] = useState<TierBasis>("tv");
   const [tier, setTier] = useState<TierFilter>("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "mlRoi", desc: true });
 
   const basisInfo = TIER_BASES.find((b) => b.value === basis)!;
+  const dataSeason = dataSeasonFor(basis, season);
   const tierFilters: { value: TierFilter; label: string }[] = [
     { value: "all", label: "All tiers" },
     ...MARKET_TIERS.map((t) => ({ value: t.value, label: basisInfo.tierLabels[t.value] })),
   ];
 
-  const tierRows = useMemo(
-    () =>
-      MARKET_TIERS.map((t) => {
-        const members = teams.filter((row) => teamTier(basis, row.team)?.tier === t.value);
-        return {
-          value: t.value,
-          label: basisInfo.tierLabels[t.value],
-          rule: basisInfo.rules[t.value],
-          teamCount: members.length,
-          stats: sumSplits(members.map((m) => m[split])),
-        };
-      }),
-    [teams, split, basis, basisInfo]
-  );
+  const tierRows = useMemo(() => {
+    const info = TIER_BASES.find((b) => b.value === basis)!;
+    return MARKET_TIERS.map((t) => {
+      const members = teams.filter((row) => teamTier(basis, row.team, season)?.tier === t.value);
+      return {
+        value: t.value,
+        label: info.tierLabels[t.value],
+        rule: info.rules[t.value],
+        teamCount: members.length,
+        stats: sumSplits(members.map((m) => m[split])),
+      };
+    });
+  }, [teams, split, basis, season]);
 
   const rows = useMemo(() => {
     const value = (t: TeamRow): number | string => {
       const s = t[split];
-      const m = teamTier(basis, t.team);
+      const m = teamTier(basis, t.team, season);
       switch (sort.key) {
         case "team": return t.team;
         // Biggest tier first, then by the basis's own rank within the tier
@@ -168,14 +168,14 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
       }
     };
     return teams
-      .filter((t) => tier === "all" || teamTier(basis, t.team)?.tier === tier)
+      .filter((t) => tier === "all" || teamTier(basis, t.team, season)?.tier === tier)
       .sort((a, b) => {
         const va = value(a);
         const vb = value(b);
         const cmp = typeof va === "string" ? va.localeCompare(vb as string) : va - (vb as number);
         return (sort.desc ? -cmp : cmp) || a.team.localeCompare(b.team);
       });
-  }, [teams, split, tier, sort, basis]);
+  }, [teams, split, tier, sort, basis, season]);
 
   // Text and market columns read naturally ascending; numbers default to highest first
   const onSort = (key: SortKey) =>
@@ -195,8 +195,13 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
       <section className="section">
         <div className="section-head">
           <h2 className="section-title">{basisInfo.heading}</h2>
-          <span className="section-meta">{basisInfo.summary}</span>
+          <span className="section-meta">{basisInfo.summary(dataSeason)}</span>
         </div>
+        {dataSeason !== season && (
+          <p className="data-note" role="note">
+            {season} {basisInfo.label.toLowerCase()} data hasn&apos;t been added yet, so these tiers use {dataSeason}.
+          </p>
+        )}
         <div className="panel table-wrap">
           <table className="data-table num">
             <thead>
@@ -264,7 +269,7 @@ export default function TeamsTable({ teams }: { teams: TeamRow[] }) {
             <tbody>
               {rows.map((t) => {
                 const s = t[split];
-                const m = teamTier(basis, t.team);
+                const m = teamTier(basis, t.team, season);
                 return (
                   <tr key={t.team}>
                     <th scope="row" className="team-cell">{t.team}</th>

@@ -136,18 +136,22 @@ export const TEAM_PAYROLL_2026: Record<string, number> = {
   "Cleveland Guardians": 72846014,
 };
 
-/** Rank (1 = highest) of each team by a numeric metric. */
-function rankBy(values: Record<string, number>): Record<string, number> {
-  const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
-  return Object.fromEntries(ranked.map(([team], i) => [team, i + 1]));
-}
+// ---------------------------------------------------------------------------------------------
+// Data by season. To add a season: add its entries below (keyed by the MLB season year). A season
+// without data for a basis falls back to the latest earlier season and the page says so.
+// The Nielsen ranking is per TV season: the 2026-27 ranking is used for the 2026 MLB season.
 
-const ATTENDANCE_RANK = rankBy(TEAM_ATTENDANCE_2026);
-const PAYROLL_RANK = rankBy(TEAM_PAYROLL_2026);
+const TV_MARKETS_BY_SEASON: Record<number, Record<string, MarketInfo>> = {
+  2026: TEAM_MARKETS,
+};
 
-function thirds(rank: number): MarketTier {
-  return rank <= 10 ? "large" : rank <= 20 ? "medium" : "small";
-}
+const ATTENDANCE_BY_SEASON: Record<number, Record<string, number>> = {
+  2026: TEAM_ATTENDANCE_2026,
+};
+
+const PAYROLL_BY_SEASON: Record<number, Record<string, number>> = {
+  2026: TEAM_PAYROLL_2026,
+};
 
 // ---------------------------------------------------------------------------------------------
 // Tier bases: what "large / medium / small" is measured by.
@@ -164,6 +168,39 @@ export type TeamTier = {
   order: number;
 };
 
+const DATA_BY_BASIS: Record<TierBasis, Record<number, unknown>> = {
+  tv: TV_MARKETS_BY_SEASON,
+  attendance: ATTENDANCE_BY_SEASON,
+  payroll: PAYROLL_BY_SEASON,
+};
+
+/** Which season's data a basis uses for `season`: that season, else the latest earlier one, else the earliest. */
+export function dataSeasonFor(basis: TierBasis, season: number): number {
+  const years = Object.keys(DATA_BY_BASIS[basis]).map(Number).sort((a, b) => a - b);
+  const earlier = years.filter((y) => y <= season);
+  return earlier.length ? earlier[earlier.length - 1] : years[0];
+}
+
+/** Rank (1 = highest) of each team by a numeric metric. */
+function rankBy(values: Record<string, number>): Record<string, number> {
+  const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(ranked.map(([team], i) => [team, i + 1]));
+}
+
+const rankCache = new Map<Record<string, number>, Record<string, number>>();
+function ranksOf(values: Record<string, number>): Record<string, number> {
+  let r = rankCache.get(values);
+  if (!r) {
+    r = rankBy(values);
+    rankCache.set(values, r);
+  }
+  return r;
+}
+
+function thirds(rank: number): MarketTier {
+  return rank <= 10 ? "large" : rank <= 20 ? "medium" : "small";
+}
+
 const fmtK = (n: number) => `${(n / 1000).toFixed(1)}K`;
 
 export const TIER_BASES: {
@@ -172,7 +209,8 @@ export const TIER_BASES: {
   heading: string;
   rules: Record<MarketTier, string>;
   tierLabels: Record<MarketTier, string>;
-  summary: string;
+  /** Short description of the rule, given the season whose data is in use */
+  summary: (dataSeason: number) => string;
 }[] = [
   {
     value: "tv",
@@ -180,7 +218,7 @@ export const TIER_BASES: {
     heading: "By TV market",
     rules: { large: "Top-10 TV market", medium: "TV market #11–20", small: "TV market #21+" },
     tierLabels: { large: "Large", medium: "Medium", small: "Small" },
-    summary: "Nielsen TV market rank: top 10, 11–20, 21+",
+    summary: (y) => `Nielsen ${y}–${String(y + 1).slice(2)} TV market rank: top 10, 11–20, 21+`,
   },
   {
     value: "attendance",
@@ -188,7 +226,7 @@ export const TIER_BASES: {
     heading: "By attendance",
     rules: { large: "Top 10 in avg attendance", medium: "Middle 10", small: "Bottom 10" },
     tierLabels: { large: "High", medium: "Mid", small: "Low" },
-    summary: "2026 average home attendance, in thirds",
+    summary: (y) => `${y} average home attendance, in thirds`,
   },
   {
     value: "payroll",
@@ -196,13 +234,14 @@ export const TIER_BASES: {
     heading: "By payroll",
     rules: { large: "Top 10 payroll", medium: "Middle 10", small: "Bottom 10" },
     tierLabels: { large: "High", medium: "Mid", small: "Low" },
-    summary: "2026 total payroll (Spotrac), in thirds",
+    summary: (y) => `${y} total payroll (Spotrac), in thirds`,
   },
 ];
 
-export function teamTier(basis: TierBasis, team: string): TeamTier | undefined {
+export function teamTier(basis: TierBasis, team: string, season: number): TeamTier | undefined {
+  const dataSeason = dataSeasonFor(basis, season);
   if (basis === "tv") {
-    const m = TEAM_MARKETS[team];
+    const m = TV_MARKETS_BY_SEASON[dataSeason]?.[team];
     if (!m) return undefined;
     return {
       tier: m.tier,
@@ -212,23 +251,25 @@ export function teamTier(basis: TierBasis, team: string): TeamTier | undefined {
     };
   }
   if (basis === "payroll") {
-    const pay = TEAM_PAYROLL_2026[team];
+    const table = PAYROLL_BY_SEASON[dataSeason];
+    const pay = table?.[team];
     if (pay == null) return undefined;
-    const rank = PAYROLL_RANK[team];
+    const rank = ranksOf(table)[team];
     return {
       tier: thirds(rank),
       detail: `$${Math.round(pay / 1e6)}M`,
-      title: `$${pay.toLocaleString("en-US")} total payroll · #${rank} of 30`,
+      title: `$${pay.toLocaleString("en-US")} total payroll (${dataSeason}) · #${rank} of 30`,
       order: rank,
     };
   }
-  const avg = TEAM_ATTENDANCE_2026[team];
+  const table = ATTENDANCE_BY_SEASON[dataSeason];
+  const avg = table?.[team];
   if (avg == null) return undefined;
-  const rank = ATTENDANCE_RANK[team];
+  const rank = ranksOf(table)[team];
   return {
     tier: thirds(rank),
     detail: fmtK(avg),
-    title: `${avg.toLocaleString("en-US")} per game · #${rank} of 30`,
+    title: `${avg.toLocaleString("en-US")} per game (${dataSeason}) · #${rank} of 30`,
     order: rank,
   };
 }

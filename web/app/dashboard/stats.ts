@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { seasonOf, type SeasonContext } from "../lib/seasons";
 
 // Server-only data loading for the dashboard. Runs at build time and then at most once per
 // revalidation window (see `revalidate` in page.tsx), never in the visitor's browser.
@@ -98,15 +99,43 @@ export type AllStats = {
 
 export type DashboardData = { stats: AllStats; gamesGraded: number } | null;
 
-const ODDS_COLUMNS =
+export const ODDS_COLUMNS =
   "game_id, bookmaker, ml_home, ml_away, spread_home, spread_home_price, spread_away, spread_away_price, total_over, total_over_price, total_under, total_under_price";
 
+export type GameRow = { id: string; home_team: string; away_team: string; commence_time: string };
+
+export function isFinal(r: ResultRow): boolean {
+  return r.status === "final" || r.status == null;
+}
+
 /**
- * Grade every final game that has odds. Throws on a Supabase error so a failed refresh keeps
- * serving the last good page instead of caching an error.
+ * Work out which seasons have graded games and which one to show.
+ * Returns null when a specific season was requested but has no graded games (-> 404).
  */
-export async function loadDashboardData(): Promise<DashboardData> {
-  const [results, odds] = await Promise.all([
+export function resolveSeason(
+  games: GameRow[],
+  results: ResultRow[],
+  requested: number | undefined
+): { context: SeasonContext; seasonByGame: Map<string, number> } | null {
+  const seasonByGame = new Map(games.map((g) => [g.id, seasonOf(g.commence_time)]));
+  const seasonSet = new Set<number>();
+  for (const r of results) {
+    const s = seasonByGame.get(r.game_id);
+    if (s != null && isFinal(r)) seasonSet.add(s);
+  }
+  const seasons = [...seasonSet].sort((a, b) => a - b);
+  const latest = seasons.at(-1) ?? new Date().getFullYear();
+  const season = requested ?? latest;
+  if (requested != null && !seasonSet.has(requested)) return null;
+  return { context: { seasons, season, isLatest: season === latest }, seasonByGame };
+}
+
+/** Load the three tables every season-aware page needs. Throws on a Supabase error. */
+export async function loadGamesResultsOdds() {
+  const [games, results, odds] = await Promise.all([
+    fetchAllPages<GameRow>((from, to) =>
+      supabase.from("games").select("id, home_team, away_team, commence_time").order("id").range(from, to)
+    ),
     fetchAllPages<ResultRow>((from, to) =>
       supabase.from("results").select("game_id, home_score, away_score, status").order("id").range(from, to)
     ),
@@ -114,16 +143,32 @@ export async function loadDashboardData(): Promise<DashboardData> {
       supabase.from("odds").select(ODDS_COLUMNS).order("id").range(from, to)
     ),
   ]);
+  if (games.error) throw new Error(`Failed to load games: ${JSON.stringify(games.error)}`);
   if (results.error) throw new Error(`Failed to load results: ${JSON.stringify(results.error)}`);
   if (odds.error) throw new Error(`Failed to load odds: ${JSON.stringify(odds.error)}`);
+  return { games: games.data, results: results.data, odds: odds.data };
+}
 
-  // Only completed games
-  const finalResults = results.data.filter((r) => r.status === "final" || r.status == null);
-  if (finalResults.length === 0) return null;
+/**
+ * Grade every final game in one season that has odds. `requested` is a season from the URL;
+ * omit it for the latest season. Returns null for a season with no graded games.
+ * Throws on a Supabase error so a failed refresh keeps serving the last good page.
+ */
+export async function loadDashboardData(
+  requested?: number
+): Promise<{ context: SeasonContext; data: DashboardData } | null> {
+  const { games, results, odds } = await loadGamesResultsOdds();
+  const resolved = resolveSeason(games, results, requested);
+  if (!resolved) return null;
+  const { context, seasonByGame } = resolved;
+
+  // Only completed games in the chosen season
+  const finalResults = results.filter((r) => isFinal(r) && seasonByGame.get(r.game_id) === context.season);
+  if (finalResults.length === 0) return { context, data: null };
 
   // Group odds by game_id
   const oddsMap: Record<string, OddsRow[]> = {};
-  for (const row of odds.data) {
+  for (const row of odds) {
     if (!oddsMap[row.game_id]) oddsMap[row.game_id] = [];
     oddsMap[row.game_id].push(row);
   }
@@ -220,9 +265,12 @@ export async function loadDashboardData(): Promise<DashboardData> {
     }
   }
 
-  if (graded === 0) return null;
+  if (graded === 0) return { context, data: null };
   return {
-    gamesGraded: graded,
-    stats: { over, under, homeML, awayML, favoriteML, underdogML, homeSpread, awaySpread, awayPlusOneHalf },
+    context,
+    data: {
+      gamesGraded: graded,
+      stats: { over, under, homeML, awayML, favoriteML, underdogML, homeSpread, awaySpread, awayPlusOneHalf },
+    },
   };
 }
