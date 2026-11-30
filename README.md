@@ -14,7 +14,7 @@ See `web/` for frontend setup (`cd web && npm install && npm run dev`). The rest
 ## Features
 
 - Fetches daily MLB spreads, totals, and moneylines
-- Supports multiple bookmakers (BetMGM, DraftKings, FanDuel, Caesars, etc.)
+- Fetches six state-licensed US books: BetMGM, DraftKings, FanDuel, BetRivers, Bally Bet and betPARX
 - Stores data in Supabase for easy querying and line comparison
 - Filters to today's games only using Eastern Time
 - Designed to run once daily via GitHub Actions (10 AM ET)
@@ -107,20 +107,20 @@ The workflow also supports manual triggers from the **Actions** tab in GitHub.
 
 ## Bookmakers Supported
 
-| Key | Bookmaker |
-|-----|-----------|
-| `betmgm` | BetMGM |
-| `draftkings` | DraftKings |
-| `fanduel` | FanDuel |
-| `caesars` | Caesars |
-| `pointsbet` | PointsBet |
-| `betonlineag` | BetOnline |
+| Key | Bookmaker | Fetched since |
+|-----|-----------|---------------|
+| `betmgm` | BetMGM | 2026 |
+| `draftkings` | DraftKings | 2026 |
+| `fanduel` | FanDuel | 2026 |
+| `betrivers` | BetRivers | 2027 |
+| `ballybet` | Bally Bet | 2027 |
+| `betparx` | betPARX | 2027 |
 
-Edit the `bookmakers` parameter in `pipeline/main.py` to add or remove books.
+Edit the `bookmakers` parameter in `pipeline/main.py` to add or remove books, and keep `web/app/lib/books.ts` in sync. Keys are The Odds API's, listed at https://the-odds-api.com/sports-odds-data/bookmaker-apis.html. Caesars is `williamhill_us` and only available on paid plans. Only state-licensed books are fetched, so "best price" is a price a US bettor could legally get.
 
 ## API Quota
 
-The Odds API free tier includes 500 requests/month. Each bookmaker in a request counts as one request. Running once daily with 4 bookmakers uses ~120 requests/month.
+The Odds API free tier includes 500 credits/month. An odds request costs 1 credit per market per region, and any list of up to 10 bookmakers counts as one region. With 3 markets (spreads, totals, moneyline) and 6 books, each daily run costs 3 credits, about 90/month. Adding books costs nothing extra until there are more than 10.
 
 ## License
 

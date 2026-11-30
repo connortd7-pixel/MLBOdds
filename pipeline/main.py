@@ -30,7 +30,8 @@ def fetch_and_store():
             "apiKey": odds_api_key,
             "regions": "us",
             "markets": "spreads,totals,h2h",
-            "bookmakers": "betmgm,draftkings,fanduel",
+            # Up to 10 bookmakers count as one "region", so this still costs 3 credits (3 markets).
+            "bookmakers": "betmgm,draftkings,fanduel,betrivers,ballybet,betparx",
             "dateFormat": "iso",
             "oddsFormat": "american",
             "commenceTimeFrom": commence_from,

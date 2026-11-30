@@ -26,7 +26,7 @@ One row per bookmaker per game. Multiple rows per game (one per book).
 create table odds (
   id uuid default gen_random_uuid() primary key,
   game_id uuid references games(id) on delete cascade,
-  bookmaker text,           -- e.g. 'betmgm', 'draftkings', 'fanduel', 'caesars'
+  bookmaker text,           -- e.g. 'betmgm', 'draftkings', 'fanduel', 'betrivers'
   fetched_at timestamptz default now(),
 
   -- Spreads

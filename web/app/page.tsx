@@ -3,15 +3,7 @@
 import { useEffect, useState } from "react";
 import supabase from "./supabase";
 import { etDayStart, formatEtDay } from "./lib/et";
-
-const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "caesars"];
-
-const BOOKMAKER_LABELS: Record<string, string> = {
-  betmgm: "BetMGM",
-  draftkings: "DraftKings",
-  fanduel: "FanDuel",
-  caesars: "Caesars",
-};
+import { BOOKMAKERS, BOOKMAKER_LABELS } from "./lib/books";
 
 type OddsRow = {
   ml_home: number | null;
